@@ -67,6 +67,21 @@ def fas_sleep_ms(ms) -> object:
     return UNIT
 
 
+def fas_thread_yield() -> object:
+    time.sleep(0)
+    return UNIT
+
+
+def fas_cpu_count() -> int:
+    return os.cpu_count() or 1
+
+
+def fas_thread_name() -> str:
+    import threading
+
+    return threading.current_thread().name
+
+
 # --------------------------------------------------------------------------
 # Maths
 # --------------------------------------------------------------------------
@@ -622,6 +637,10 @@ NATIVE = {
     "fas_path_parent": fas_path_parent,
     "fas_path_name": fas_path_name,
     "fas_path_extension": fas_path_extension,
+    # threads
+    "fas_thread_yield": fas_thread_yield,
+    "fas_cpu_count": fas_cpu_count,
+    "fas_thread_name": fas_thread_name,
     # random
     "fas_random_float": fas_random_float,
     "fas_random_int": fas_random_int,

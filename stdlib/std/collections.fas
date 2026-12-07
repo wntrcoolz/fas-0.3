@@ -6,14 +6,14 @@
 /// visible in the source, testable, and behave the same as what the VM does.
 
 /// A last-in, first-out stack.
-pub struct Stack<T> {
+pub struct Stack<T>{
     items: [T]
 }
 
-impl<T> Stack<T> {
+impl < T > Stack<T>{
     /// Creates an empty stack.
-    pub function new() -> Stack<T> {
-        return Stack<T> { items: [] }
+    pub function new() -> Stack<T>{
+        return Stack<T>{ items: [] }
     }
 
     /// Pushes a value onto the top of the stack.
@@ -22,7 +22,7 @@ impl<T> Stack<T> {
     }
 
     /// Removes and returns the top value, or `None` when empty.
-    pub function pop() -> Option<T> {
+    pub function pop() -> Option<T>{
         if self.items.is_empty() {
             return None
         }
@@ -30,7 +30,7 @@ impl<T> Stack<T> {
     }
 
     /// Returns the top value without removing it.
-    pub function peek() -> Option<T> {
+    pub function peek() -> Option<T>{
         if self.items.is_empty() {
             return None
         }
@@ -49,14 +49,14 @@ impl<T> Stack<T> {
 }
 
 /// A first-in, first-out queue.
-pub struct Queue<T> {
+pub struct Queue<T>{
     items: [T]
 }
 
-impl<T> Queue<T> {
+impl < T > Queue<T>{
     /// Creates an empty queue.
-    pub function new() -> Queue<T> {
-        return Queue<T> { items: [] }
+    pub function new() -> Queue<T>{
+        return Queue<T>{ items: [] }
     }
 
     /// Appends a value at the back of the queue.
@@ -66,7 +66,7 @@ impl<T> Queue<T> {
 
     /// Removes and returns the value at the front, or `None` when empty.
     /// Amortised O(n) rather than O(1); documented rather than hidden.
-    pub function dequeue() -> Option<T> {
+    pub function dequeue() -> Option<T>{
         if self.items.is_empty() {
             return None
         }
@@ -128,8 +128,8 @@ pub function zip<T, U>(left: [T], right: [U]) -> [(T, U)] {
 }
 
 /// Groups items by a key produced by `key` (insertion order preserved).
-pub function group_by<T, K>(items: [T], key: function(T) -> K) -> Map<K, [T]> {
-    var groups: Map<K, [T]> = Map()
+pub function group_by<T, K>(items: [T], key: function(T) -> K) -> Map<K,[T]>{
+    var groups: Map < K,[T] > = Map()
     for item in items {
         let k = key(item)
         if groups.contains_key(k) {
@@ -137,15 +137,15 @@ pub function group_by<T, K>(items: [T], key: function(T) -> K) -> Map<K, [T]> {
             bucket.push(item)
             groups.set(k, bucket)
         } else {
-            groups.set(k, [item])
+            groups.set(k,[item])
         }
     }
     return groups
 }
 
 /// Counts how often each item occurs.
-pub function counts<T>(items: [T]) -> Map<T, Int> {
-    var totals: Map<T, Int> = Map()
+pub function counts<T>(items: [T]) -> Map<T, Int>{
+    var totals: Map < T, Int > = Map()
     for item in items {
         let current = totals.get(item).unwrap_or(0)
         totals.set(item, current + 1)
@@ -193,8 +193,8 @@ pub function flatten<T>(items: [[T]]) -> [T] {
 }
 
 /// Merges two maps; values from `right` win.
-pub function merge<K, V>(left: Map<K, V>, right: Map<K, V>) -> Map<K, V> {
-    var result: Map<K, V> = Map()
+pub function merge<K, V>(left: Map<K, V>, right: Map<K, V>) -> Map<K, V>{
+    var result: Map < K, V > = Map()
     for pair in left.entries() {
         result.set(pair.0, pair.1)
     }

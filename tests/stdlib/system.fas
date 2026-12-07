@@ -1,0 +1,97 @@
+import std.time
+import std.process
+import std.fs
+import std.thread
+import std.async
+
+function test_time_monotonic_and_epoch() {
+    let a = time.monotonic_ms()
+    let b = time.monotonic_ms()
+    assert b >= a
+    assert time.now_ms() > 0
+    assert time.epoch_seconds() > 1700000000
+    assert time.unix_seconds() > 1.7e9
+}
+
+function test_format_duration() {
+    assert time.format_duration(1500) == "1.5s"
+    assert time.format_duration(0) == "0ms"
+    assert time.format_duration(500) == "500ms"
+}
+
+function test_format_long() {
+    assert time.format_long(3725000) == "1h 2m 5s"
+    assert time.format_long(1500) == "1s"
+    assert time.format_long(61_000) == "1m 1s"
+}
+
+function test_measure() {
+    let elapsed = time.measure(() => { let x = 1 + 1 })
+    assert elapsed >= 0
+}
+
+function test_sleep() {
+    let started = time.monotonic_ms()
+    time.sleep(20)
+    assert time.monotonic_ms() - started >= 15
+}
+
+function test_process_environment() {
+    assert process.program_name().len() > 0
+    let home = process.env("PATH")
+    assert home.is_some()
+    assert process.env_or("FAST_SURELY_UNSET_VARIABLE", "fallback") == "fallback"
+}
+
+function test_fs_round_trip() {
+    let path = "/tmp/fasplus_test_roundtrip.txt"
+    assert fs.write_text(path, "line one\nline two").is_ok()
+    assert fs.exists(path)
+    assert fs.read_text(path).unwrap() == "line one\nline two"
+    assert fs.read_lines(path).unwrap() == ["line one", "line two"]
+    assert fs.append_text(path, "\nline three").is_ok()
+    assert fs.read_lines(path).unwrap().len() == 3
+    assert fs.remove(path).is_ok()
+    assert!fs.exists(path)
+}
+
+function test_fs_paths() {
+    assert fs.join(["a", "b", "c"]) == "a/b/c"
+    assert fs.file_name("/tmp/example.txt") == "example.txt"
+    assert fs.extension("/tmp/example.txt") == "txt"
+    assert fs.parent("/tmp/example.txt") == "/tmp"
+}
+
+function test_fs_missing_file_is_error() {
+    assert fs.read_text("/tmp/definitely_missing_fas_file.txt").is_err()
+}
+
+function test_thread_cpu_count() {
+    assert thread.cpu_count() >= 1
+    assert thread.current_name().len() > 0
+    thread.yield_now()
+}
+
+function test_async_parallel_map() {
+    let values = async.parallel_map([1, 2, 3, 4],(n: Int) => n * n)
+    assert values == [1, 4, 9, 16]
+}
+
+function test_async_join_all() {
+    var handles: [Task<Int>] = []
+    handles.push(spawn (1 + 1))
+    handles.push(spawn (2 + 2))
+    assert async.join_all(handles) == [2, 4]
+}
+
+function test_await_value() {
+    let handle = spawn (6 * 7)
+    assert await handle == 42
+}
+
+function test_thread_run_load() {
+    var seen: [Int] = []
+    let elapsed = thread.run_load(4, 2,() => { seen.push(1) })
+    assert elapsed >= 0
+    assert seen.len() == 4
+}

@@ -54,8 +54,6 @@ class Symbol:
     ty: Ty | None = None
     span: Span = NO_SPAN
     is_public: bool = False
-    mutable: bool = False
-    is_public: bool = False
     decl: object = None
     module: int = -1
     doc: str | None = None
@@ -68,6 +66,7 @@ class Symbol:
     moved: bool = False
     used: bool = False
     is_copy: bool = True
+    mutable: bool = False
 
 
 class Scope:
@@ -196,6 +195,8 @@ def _as_path(expr: ast.Expr) -> list[str] | None:
     """Return the dotted path of a Field/Ident chain, or None."""
     parts: list[str] = []
     node = expr
+    while isinstance(node, ast.GenericRef):
+        node = node.target
     while isinstance(node, ast.Field):
         parts.append(node.name)
         node = node.receiver
@@ -313,7 +314,7 @@ class SemanticAnalyzer:
                 self._check_item(item, index)
         entry = self.functions.get("@0:main") or self.functions.get("main")
         has_tests = any(
-            name.startswith("test_") for name, info in self.functions.items() if info.owner is None
+            info.name.startswith("test_") for info in self.functions.values() if info.owner is None
         )
         if entry is None and not has_tests:
             self.bag.error(
@@ -321,7 +322,7 @@ class SemanticAnalyzer:
                 "this program has no `main` function",
                 help="A runnable program needs `function main() { ... }`.",
             )
-        elif entry.param_tys:
+        elif entry is not None and entry.param_tys:
             self.bag.error(
                 "E0211",
                 "`main` cannot take parameters",
@@ -441,17 +442,18 @@ class SemanticAnalyzer:
             info_obj = FunctionInfo(item.name, None, [], param_tys, ret, module_index)  # type: ignore[arg-type]
             self.functions[item.name] = info_obj
             self.extern_decls[item.name] = item
-            self.globals.setdefault(
-                item.name,
-                Symbol(
-                    item.name, SymbolKind.FUNCTION, self.store.fn_of(param_tys, ret), item.span,
-                    True, item, module_index, is_extern=True, builtin=item.extern_name,
-                ),
-            )
             sym = Symbol(
-                item.name, SymbolKind.FUNCTION, self.store.fn_of(param_tys, ret), item.span, True,
-                item, module_index, is_extern=True, builtin=item.extern_name,
+                item.name,
+                SymbolKind.FUNCTION,
+                self.store.fn_of(param_tys, ret),
+                item.span,
+                is_public=True,
+                decl=item,
+                module=module_index,
+                is_extern=True,
+                builtin=item.extern_name,
             )
+            self.globals.setdefault(item.name, sym)
             info.exports[item.name] = sym
             self.globals.setdefault(item.name, sym)
 
@@ -684,6 +686,10 @@ class SemanticAnalyzer:
                 for tp in alias.type_params:
                     inner[tp.name] = ts.fresh_var(tp.name)
                 return self._resolve_type(alias.target, inner)
+            if name == "Task":
+                # `Task<T>` is the handle returned by `spawn` and `async function`.
+                args = [self._resolve_type(a, env) for a in expr.args]
+                return ts.nominal("Task", args or [ts.fresh_var("T")])
             if name in ("List", "Map", "Set", "Array"):
                 # `List<T>` and friends are spelled out where a reader prefers the
                 # name to the bracket syntax; both resolve to the same type.
@@ -1401,6 +1407,20 @@ class SemanticAnalyzer:
         ts = self.store
         module_name = ".".join(expr.segments[:-1])
         last = expr.segments[-1]
+        head_sym = scope.lookup(expr.segments[0]) or self.globals.get(expr.segments[0])
+        if (
+            len(expr.segments) == 2
+            and head_sym is not None
+            and head_sym.kind is SymbolKind.MODULE
+            and isinstance(head_sym.decl, ModuleInfo)
+        ):
+            exported = head_sym.decl.exports.get(last)
+            if exported is not None:
+                if exported.kind is SymbolKind.VARIANT:
+                    return self._variant_type(exported.variant_of or "", exported.name)
+                if exported.ty is not None:
+                    return exported.ty
+                return ts.error
         exported = self._module_export(module_name, last)
         if exported is not None:
             if exported.kind is SymbolKind.VARIANT:
@@ -2250,15 +2270,29 @@ class SemanticAnalyzer:
 
     def _check_method_call(self, expr: ast.MethodCall, scope: Scope) -> Ty:
         ts = self.store
-        if isinstance(expr.receiver, ast.Ident):
-            module_sym = scope.lookup(expr.receiver.name) or self.globals.get(expr.receiver.name)
+        # `Option.Some(x)` / `Result.Ok(x)`: a variant constructor reached through
+        # the enumeration name, which parses as a method call.
+        enum_path = _as_path(expr.receiver)
+        if enum_path is not None:
+            enum_name = ".".join(enum_path)
+            enum_info = self.enums.get(enum_name)
+            if enum_info is not None and expr.method in enum_info.variants:
+                ctor = ast.Call(expr.span, ast.Ident(expr.method_span, expr.method), expr.args, expr.type_args)
+                return self._check_variant_ctor(expr.method, enum_name, ctor, scope)
+        if isinstance(expr.receiver, (ast.Ident, ast.PathExpr)):
+            root = (
+                expr.receiver.name
+                if isinstance(expr.receiver, ast.Ident)
+                else expr.receiver.segments[0]
+            )
+            module_sym = scope.lookup(root) or self.globals.get(root)
             if module_sym is not None and module_sym.kind is SymbolKind.MODULE:
                 module = module_sym.decl
                 exported = module.exports.get(expr.method) if isinstance(module, ModuleInfo) else None
                 if exported is None:
                     self.bag.error(
                         "E0242",
-                        f"module `{module.name if isinstance(module, ModuleInfo) else expr.receiver.name}` has no member `{expr.method}`",
+                        f"module `{module.name if isinstance(module, ModuleInfo) else root}` has no member `{expr.method}`",
                         expr.method_span,
                         help="Check the spelling, or read the module documentation.",
                     )
@@ -2405,7 +2439,11 @@ class SemanticAnalyzer:
         if path is not None:
             root = path[0]
             root_sym = scope.lookup(root) or self.globals.get(root)
-            if root_sym is None or root_sym.kind is not SymbolKind.MODULE:
+            if (
+                (root_sym is None or root_sym.kind is not SymbolKind.MODULE)
+                and root not in self.enums
+                and root not in self.structs
+            ):
                 self.check_expr(expr.receiver, scope)
             if root_sym is not None and root_sym.kind is SymbolKind.MODULE:
                 module = root_sym.decl
@@ -2697,9 +2735,11 @@ class SemanticAnalyzer:
         elem = ts.get(recv.args[0]) if recv.args else ts.any
         args: list[Ty] = []
         callbacks = {"map", "filter", "for_each", "any", "all", "find", "position", "count", "sorted_by", "flat_map"}
+        predicates = {"filter", "any", "all", "find", "position", "count"}
         for index, arg in enumerate(expr.args):
             if name in callbacks and index == 0 and not isinstance(arg, ast.NamedArg):
-                expected_fn = ts.fn_of([elem], ts.fresh_var("U"))
+                result = ts.bool if name in predicates else ts.fresh_var("U")
+                expected_fn = ts.fn_of([elem], result)
                 args.append(self.check_expr(arg, scope, expected=expected_fn))
             else:
                 args.append(self.check_expr(arg, scope))

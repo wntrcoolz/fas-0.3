@@ -636,6 +636,9 @@ class Compiler:
         if isinstance(expr, ast.Field):
             self._compile_field(expr)
             return
+        if isinstance(expr, ast.PathExpr):
+            self._compile_field(self._path_as_field(expr))
+            return
         if isinstance(expr, ast.Index):
             self.compile_expr(expr.receiver)
             self.compile_expr(expr.index)
@@ -652,7 +655,8 @@ class Compiler:
             self.compile_expr(expr.hi) if expr.hi is not None else self.emit(Op.CONST_NULL)
             self.emit(Op.CALL_INTRINSIC, self.builtin_id("intrinsic:range"), 2)
             if expr.inclusive:
-                self.emit(Op.CALL_INTRINSIC, self.builtin_id("intrinsic:range_inclusive"), 2)
+                # The range built above is the receiver; no further arguments.
+                self.emit(Op.CALL_INTRINSIC, self.builtin_id("intrinsic:range_inclusive"), 0)
             return
         if isinstance(expr, ast.IfExpr):
             self._compile_if(expr)
@@ -709,8 +713,16 @@ class Compiler:
             self.emit(Op.AWAIT)
             return
         if isinstance(expr, ast.SpawnExpr):
-            self.compile_expr(expr.value)
-            self.emit(Op.SPAWN, 1)
+            # `spawn f(x)` must not run `f` here: wrap the call in a zero-argument
+            # closure and let SPAWN hand that closure to a task.
+            value = expr.value
+            if isinstance(value, (ast.Call, ast.MethodCall)):
+                thunk = ast.Lambda(value.span, [], None, value)
+                self._compile_lambda(thunk)
+                self.emit(Op.SPAWN, 0)
+            else:
+                self.compile_expr(value)
+                self.emit(Op.SPAWN, 0)
             return
         if isinstance(expr, ast.Cast):
             self.compile_expr(expr.value)
@@ -769,6 +781,10 @@ class Compiler:
             if variant_id is not None:
                 self.emit(Op.NEW_VARIANT, variant_id, 0)
                 return
+        if sym is not None and sym.kind is SymbolKind.CONSTANT and isinstance(sym.decl, ast.ConstDecl):
+            # Constants are inlined at every use site: no storage, no runtime cost.
+            self.compile_expr(sym.decl.value)
+            return
         slot = self.global_slots.get(expr.name)
         if slot is None:
             slot = len(self.module.globals)
@@ -1079,7 +1095,10 @@ class Compiler:
                 return
             if info is not None and info.owner is None:
                 code = self.fn_map.get(info.qualified)
-                if any(isinstance(a, ast.NamedArg) for a in args) and info.decl is not None:
+                if info.decl is not None and (
+                    any(isinstance(a, ast.NamedArg) for a in args)
+                    or len(args) < len(info.decl.params)
+                ):
                     args = self._reorder_named(info, args)
                 self._compile_arguments(info, args)
                 self.emit(Op.CALL, code.index if code else 0, len(args))
@@ -1092,6 +1111,8 @@ class Compiler:
                 self._compile_arguments(info, args)
                 self.emit(Op.CALL, code.index if code else 0, len(args))
                 return
+        if isinstance(callee, ast.PathExpr):
+            callee = self._path_as_field(callee)
         if isinstance(callee, ast.Field):
             root = callee.receiver
             if isinstance(root, ast.Ident) and root.name in self.program.enums:
@@ -1142,14 +1163,29 @@ class Compiler:
         return result
 
     def _compile_method_call(self, expr: ast.MethodCall) -> None:
+        # `Option.Some(x)` style variant construction parses as a method call.
+        path = _as_path_of(expr.receiver)
+        if path is not None:
+            enum_name = ".".join(path)
+            if enum_name in self.program.enums and expr.method in self.program.enums[enum_name].variants:
+                for arg in expr.args:
+                    self.compile_expr(arg.name if isinstance(arg, ast.NamedArg) else arg)
+                variant_id = self.variant_ids.get((enum_name, expr.method))
+                self.emit(Op.NEW_VARIANT, variant_id if variant_id is not None else 0, len(expr.args))
+                return
         # `module.function(...)` is a call to a top-level function.
-        if isinstance(expr.receiver, ast.Ident):
-            sym = self.analyzer.globals.get(expr.receiver.name)
+        receiver_name = (
+            expr.receiver.name
+            if isinstance(expr.receiver, ast.Ident)
+            else (expr.receiver.segments[0] if isinstance(expr.receiver, ast.PathExpr) else None)
+        )
+        if receiver_name is not None:
+            sym = self.analyzer.globals.get(receiver_name)
             if sym is not None and sym.kind is SymbolKind.MODULE:
                 module = sym.decl
                 exported = module.exports.get(expr.method) if isinstance(module, ModuleInfo) else None
                 if exported is not None and exported.kind is SymbolKind.FUNCTION:
-                    code = self._function_code(exported.name)
+                    code = self._export_code(exported)
                     for arg in expr.args:
                         self.compile_expr(arg.name if isinstance(arg, ast.NamedArg) else arg)
                     self.emit(Op.CALL, code.index if code else 0, len(expr.args))
@@ -1175,7 +1211,20 @@ class Compiler:
         recv_ty = self.store.get(recv_ty_id) if recv_ty_id is not None else self.store.any
         type_name = recv_ty.name if recv_ty.kind == "nominal" else None
         if type_name is not None and (type_name, expr.method) in self.method_ids:
-            self.compile_expr(expr.receiver)
+            # `Type.method(...)` on the type itself (associated functions such as
+            # `Stack<Int>.new()`): the receiver is a type, not a value, so pass
+            # `unit` in the `self` slot rather than trying to load a value.
+            receiver_path = _as_path_of(expr.receiver)
+            is_type_receiver = receiver_path is not None and (
+                ".".join(receiver_path) in self.program.structs
+                or ".".join(receiver_path) in self.program.enums
+                or receiver_path[-1] in self.program.structs
+                or receiver_path[-1] in self.program.enums
+            )
+            if is_type_receiver:
+                self.emit(Op.CONST_UNIT)
+            else:
+                self.compile_expr(expr.receiver)
             for arg in expr.args:
                 self.compile_expr(arg.name if isinstance(arg, ast.NamedArg) else arg)
             key = self.method_ids[(type_name, expr.method)]
@@ -1203,6 +1252,20 @@ class Compiler:
         module = getattr(self.current_function, "module", 0)
         return self.fn_map.get(f"@{module}:{name}") or self.fn_map.get(name)
 
+    def _export_code(self, sym: Symbol):
+        """Function code for a module export, using the *declaring* module.
+
+        Falling back to the unqualified name here would silently pick another
+        module's function with the same name (both `std.fs.join` and
+        `std.string.join` exist), so the module index of the symbol decides.
+        """
+        module = getattr(sym, "module", -1)
+        if module is not None and module >= 0:
+            found = self.fn_map.get(f"@{module}:{sym.name}")
+            if found is not None:
+                return found
+        return self.fn_map.get(sym.name)
+
     def generate_call_method(self, intrinsic: int, argc: int) -> None:
         """Emit CALL_METHOD with padding so the header has a fixed width.
 
@@ -1223,6 +1286,15 @@ class Compiler:
         kind = recv_ty.kind
         key = f"{kind}:{method}"
         return self.builtin_id(key)
+
+    def _path_as_field(self, expr: ast.PathExpr) -> ast.Field:
+        """Rewrites `std.math.abs` into the equivalent chain of field accesses."""
+        receiver: ast.Expr = ast.Ident(expr.span, expr.segments[0])
+        for index, segment in enumerate(expr.segments[1:]):
+            span = expr.segment_spans[index + 1] if index + 1 < len(expr.segment_spans) else expr.span
+            receiver = ast.Field(receiver.span.merge(span), receiver, segment, span)
+        assert isinstance(receiver, ast.Field)
+        return receiver
 
     def _compile_field(self, expr: ast.Field) -> None:
         # Module members, enum variants and named constants are resolved before
@@ -1246,7 +1318,7 @@ class Compiler:
                     self.emit(Op.NEW_VARIANT, variant_id if variant_id is not None else 0, 0)
                     return
                 if exported is not None and exported.kind is SymbolKind.FUNCTION:
-                    found = self._function_code(exported.name)
+                    found = self._export_code(exported)
                     self.emit(Op.MAKE_CLOSURE, found.index if found else 0, 0)
                     return
                 # A module constant: emit its value inline.
@@ -1270,6 +1342,11 @@ class Compiler:
         # are passed as extra leading arguments for simplicity and safety.
         outer_current = self.current
         outer_scope = self.scope
+        outer_marks = self._slot_marks
+        outer_next_slot = self._next_slot
+        outer_max_slot = self._max_slot
+        outer_patch_queue = self._patch_queue
+        outer_line = self._line
         captured: dict[str, int] = {}
 
         def find_free(node: ast.Expr) -> None:
@@ -1306,6 +1383,11 @@ class Compiler:
         # Back to the enclosing function: push captures, then the closure.
         self.current = outer_current
         self.scope = outer_scope
+        self._slot_marks = outer_marks
+        self._next_slot = outer_next_slot
+        self._max_slot = outer_max_slot
+        self._patch_queue = outer_patch_queue
+        self._line = outer_line
         for name in captured:
             self.emit(Op.LOAD_LOCAL, captured[name])
         self.emit(Op.MAKE_CLOSURE, code.index, len(captured))
@@ -1315,6 +1397,23 @@ class Compiler:
     # ------------------------------------------------------------------
     def build_disassembly(self) -> str:
         return self.module.disassemble(store=self.store)
+
+
+def _as_path_of(expr: ast.Expr) -> list[str] | None:
+    """Return the dotted path of a Field/Ident/PathExpr chain, or None."""
+    if isinstance(expr, ast.PathExpr):
+        return list(expr.segments)
+    parts: list[str] = []
+    node = expr
+    while isinstance(node, ast.GenericRef):
+        node = node.target
+    while isinstance(node, ast.Field):
+        parts.append(node.name)
+        node = node.receiver
+    if isinstance(node, ast.Ident):
+        parts.append(node.name)
+        return list(reversed(parts))
+    return None
 
 
 def compile_program(program: TypedProgram, analyzer: SemanticAnalyzer) -> Module:

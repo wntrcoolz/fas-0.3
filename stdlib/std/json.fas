@@ -13,7 +13,7 @@ pub function encode(value: Any) -> String {
 ///
 /// Returns `Err` with the failure position when the text is not valid JSON, so
 /// malformed input can never crash a program.
-pub function decode(text: String) -> Result<Any, String> {
+pub function decode(text: String) -> Result<Any, String>{
     return __native_json_decode(text)
 }
 
@@ -23,7 +23,7 @@ pub function encode_pretty(value: Any) -> String {
 }
 
 /// Reads a value from a JSON object, returning `None` when the key is absent.
-pub function field(value: Any, key: String) -> Option<Any> {
+pub function field(value: Any, key: String) -> Option<Any>{
     let fields = __native_json_as_map(value)
     return fields.get(key)
 }
@@ -62,5 +62,5 @@ pub function string_field(value: Any, key: String) -> String {
 
 extern "fas_json_encode" function __native_json_encode(value: Any) -> String
 extern "fas_json_pretty" function __native_json_pretty(value: Any) -> String
-extern "fas_json_decode" function __native_json_decode(text: String) -> Result<Any, String>
-extern "fas_json_as_map" function __native_json_as_map(value: Any) -> Map<String, Any>
+extern "fas_json_decode" function __native_json_decode(text: String) -> Result < Any, String >
+extern "fas_json_as_map" function __native_json_as_map(value: Any) -> Map < String, Any >

@@ -33,13 +33,13 @@ pub function prompt(text: String) -> String {
 ///
 /// Returns `Err` with the offending text when the line is not a number, so the
 /// caller decides whether that is fatal.
-pub function read_int() -> Result<Int, String> {
+pub function read_int() -> Result<Int, String>{
     let text = __native_read_line().trim()
     return text.parse_int()
 }
 
 /// Reads one line and parses it as a Float.
-pub function read_float() -> Result<Float, String> {
+pub function read_float() -> Result<Float, String>{
     let text = __native_read_line().trim()
     return text.parse_float()
 }

@@ -547,9 +547,9 @@ class Parser:
                 if not self.eat(Tok.COMMA):
                     break
             self.expect(Tok.RBRACE, "the selective import list")
-            path = self.parse_path()
+            path = self._parse_import_path()
         else:
-            path = self.parse_path()
+            path = self._parse_import_path()
             if self.at(Tok.KW_AS):
                 self.advance()
                 alias = self.expect(Tok.IDENT, "an import alias").text
@@ -569,6 +569,14 @@ class Parser:
         self.expect(Tok.EQ, "the constant value")
         value = self.parse_expr()
         return ast.ConstDecl(start.merge(value.span), name_tok.text, type_ann, value, is_public, name_tok.span)
+
+    def _parse_import_path(self) -> list[str]:
+        """Import paths may use keywords as segments: `std.async`, `std.type`."""
+        segments = [self.advance().text]
+        while self.at(Tok.DOT) and self.peek(1).kind in (Tok.IDENT, Tok.KW_ASYNC, Tok.KW_TYPE, Tok.KW_MATCH):
+            self.advance()
+            segments.append(self.advance().text)
+        return segments
 
     def parse_type_alias(self, is_public: bool) -> ast.TypeAlias:
         start = self.advance().span
@@ -651,6 +659,14 @@ class Parser:
         if kind is Tok.KW_CONTINUE:
             self.advance()
             return ast.ContinueStmt(tok.span, None)
+        if kind is Tok.IDENT and tok.text == "assert":
+            # `assert condition` reads better than `assert(condition)`; both
+            # compile to the same builtin call, so the statement form parses the
+            # rest of the line as the condition.
+            self.advance()
+            condition = self.parse_expr()
+            callee = ast.Ident(tok.span, tok.text)
+            return ast.ExprStmt(tok.span.merge(condition.span), ast.Call(tok.span.merge(condition.span), callee, [condition], []))
 
         expr = self.parse_expr()
         # Assignment is a statement, never an expression.
@@ -924,7 +940,11 @@ class Parser:
         raise ParseError()
 
     def parse_path(self) -> list[str]:
-        segments = [self.expect(Tok.IDENT, "a name").text]
+        if self.at(Tok.KW_ASYNC):
+            # `async` is both a modifier and (for `import std.async`) a name.
+            segments = [self.advance().text]
+        else:
+            segments = [self.expect(Tok.IDENT, "a name").text]
         while self.at(Tok.DOT) and self.peek(1).kind is Tok.IDENT:
             self.advance()
             segments.append(self.advance().text)
@@ -1083,6 +1103,11 @@ class Parser:
                     expr = ast.StructLit(
                         start.merge(self.prev.span), path, name_tok.span, fields, type_args or []
                     )
+                elif type_args:
+                    # `Type<Args>.method(...)`: keep the type arguments so the
+                    # call knows which instantiation it targets.
+                    member = ast.Field(expr.span.merge(name_tok.span), expr, name_tok.text, name_tok.span)
+                    expr = ast.GenericRef(member.span, member, type_args)
                 else:
                     expr = ast.Field(expr.span.merge(name_tok.span), expr, name_tok.text, name_tok.span)
                 continue
@@ -1114,7 +1139,7 @@ class Parser:
                 if not self.eat(Tok.COMMA):
                     break
             self.close_angle("the type arguments")
-            if not self.at_any(Tok.LPAREN, Tok.LBRACE):
+            if not self.at_any(Tok.LPAREN, Tok.LBRACE, Tok.DOT):
                 raise ParseError()
         return args
 
@@ -1189,9 +1214,14 @@ class Parser:
             self.advance()
             return ast.SelfExpr(tok.span)
         if kind is Tok.LPAREN:
+            if self._is_lambda_head():
+                return self.parse_lambda()
             return self._parse_paren_or_tuple()
         if kind is Tok.LBRACKET:
             return self._parse_list_literal()
+        if kind is Tok.KW_ASYNC and self.peek(1).kind is Tok.DOT:
+            # `std.async` is imported as `async`, which collides with the keyword.
+            return self._parse_module_path_expr()
         if kind is Tok.LBRACE:
             return self.parse_brace_expr()
         if kind is Tok.KW_IF:
@@ -1356,6 +1386,11 @@ class Parser:
         return False
 
     def parse_block_expression(self) -> ast.Block:
+        """A block used as a value; `{ }` is the empty unit block."""
+        if self.at(Tok.LBRACE) and self.peek(1).kind is Tok.RBRACE:
+            start = self.advance()
+            self.advance()
+            return ast.Block(start.span.merge(self.prev.span), [], None)
         return self.parse_block()
 
     def _parse_list_literal(self) -> ast.Expr:
@@ -1372,6 +1407,17 @@ class Parser:
         self.skip_newlines()
         self.expect(Tok.RBRACKET, "a list literal")
         return ast.ListLit(tok.span.merge(self.prev.span), elems)
+
+    def _parse_module_path_expr(self) -> ast.Expr:
+        start = self.advance()
+        segments = [start.text]
+        spans = [start.span]
+        while self.at(Tok.DOT) and self.peek(1).kind is Tok.IDENT:
+            self.advance()
+            tok = self.advance()
+            segments.append(tok.text)
+            spans.append(tok.span)
+        return ast.PathExpr(start.span.merge(spans[-1]), segments, spans)
 
     def _parse_identifier_expr(self) -> ast.Expr:
         tok = self.advance()

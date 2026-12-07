@@ -1,0 +1,87 @@
+import std.string
+import std.collections
+
+function test_repeat_and_join() {
+    assert string.repeat("ab", 3) == "ababab"
+    assert string.repeat("x", 0) == ""
+    assert string.join(["a", "b", "c"], "-") == "a-b-c"
+}
+
+function test_padding() {
+    assert string.pad_start("7", 3, "0") == "007"
+    assert string.pad_end("7", 3, ".") == "7.."
+}
+
+function test_case_helpers() {
+    assert string.capitalize("hello") == "Hello"
+    assert string.title_case("hello world") == "Hello World"
+}
+
+function test_reverse_and_count() {
+    assert string.reverse("abc") == "cba"
+    assert string.count_occurrences("banana", "a") == 3
+    assert string.count_occurrences("banana", "z") == 0
+}
+
+function test_trim_and_lines() {
+    assert string.trim("  hi  ") == "hi"
+    assert string.split_lines("a\nb\nc") == ["a", "b", "c"]
+}
+
+function test_is_numeric() {
+    assert string.is_numeric("123")
+    assert!string.is_numeric("12x")
+}
+
+function test_unique_and_copy() {
+    assert collections.unique([1, 2, 2, 3, 1]) == [1, 2, 3]
+    let original = [1, 2]
+    let duplicate = collections.copy(original)
+    assert duplicate == original
+}
+
+function test_chunk_and_zip() {
+    assert collections.chunk([1, 2, 3, 4, 5], 2) == [[1, 2],[3, 4],[5]]
+    assert collections.zip([1, 2],["a", "b"]) == [(1, "a"),(2, "b")]
+}
+
+function test_group_by_and_counts() {
+    let grouped = collections.group_by([1, 2, 3, 4],(n: Int) => n % 2)
+    assert grouped[0] == [2, 4]
+    assert grouped[1] == [1, 3]
+    let tally = collections.counts(["a", "b", "a"])
+    assert tally["a"] == 2
+    assert tally["b"] == 1
+}
+
+function test_flatten_and_reversed() {
+    assert collections.flatten([[1, 2],[3]]) == [1, 2, 3]
+    assert collections.reversed([1, 2, 3]) == [3, 2, 1]
+}
+
+function test_merge_maps() {
+    let merged = collections.merge({ "a": 1 }, { "b": 2 })
+    assert merged["a"] == 1
+    assert merged["b"] == 2
+}
+
+function test_stack() {
+    let stack = collections.Stack < Int >.new()
+    assert stack.is_empty()
+    stack.push(1)
+    stack.push(2)
+    assert stack.len() == 2
+    assert stack.peek() == Some(2)
+    assert stack.pop() == Some(2)
+    assert stack.pop() == Some(1)
+    assert stack.pop() == None
+}
+
+function test_queue() {
+    let queue = collections.Queue < Int >.new()
+    queue.enqueue(1)
+    queue.enqueue(2)
+    assert queue.dequeue() == Some(1)
+    assert queue.dequeue() == Some(2)
+    assert queue.dequeue() == None
+}

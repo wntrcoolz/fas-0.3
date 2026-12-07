@@ -1,0 +1,63 @@
+import std.encoding
+import std.crypto
+import std.json
+
+function test_hex_round_trip() {
+    assert encoding.to_hex("hi") == "6869"
+    assert encoding.to_hex_upper("hi") == "6869"
+    assert encoding.from_hex("6869") == Ok("hi")
+    assert encoding.from_hex("zz").is_err()
+}
+
+function test_base64_round_trip() {
+    assert encoding.to_base64("hello") == "aGVsbG8="
+    assert encoding.from_base64("aGVsbG8=") == Ok("hello")
+    assert encoding.from_base64("!!!!").is_err()
+}
+
+function test_byte_helpers() {
+    assert encoding.byte_length("hello") == 5
+    assert encoding.to_bytes("hi") == [104, 105]
+    assert encoding.from_bytes([104, 105]) == Ok("hi")
+    assert encoding.from_bytes([300]).is_err()
+}
+
+function test_sha256() {
+    assert crypto.sha256("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assert crypto.sha256("abc") == crypto.sha256("abc")
+    assert crypto.sha256("abc") != crypto.sha256("abd")
+}
+
+function test_md5() {
+    assert crypto.md5("abc") == "900150983cd24fb0d6963f7d28e17f72"
+}
+
+function test_fingerprint_and_constant_time() {
+    let digest = crypto.fingerprint("secret")
+    assert digest.len() == 16
+    assert crypto.constant_time_equals("token", "token")
+    assert!crypto.constant_time_equals("token", "other")
+}
+
+function test_json_encode_primitives() {
+    assert json.encode(42) == "42"
+    assert json.encode("text") == "\"text\""
+    assert json.encode(true) == "true"
+}
+
+function test_json_encode_collections() {
+    assert json.encode([1, 2, 3]) == "[1,2,3]"
+    assert json.encode({ "a": 1 }) == "{\"a\":1}"
+}
+
+function test_json_decode_and_fields() {
+    let parsed = json.decode("{\"name\":\"FAS+\",\"year\":2026}").unwrap()
+    assert json.string_field(parsed, "name") == "FAS+"
+    assert json.int_field(parsed, "year") == 2026
+    assert json.decode("not json").is_err()
+}
+
+function test_json_pretty_has_newlines() {
+    let pretty = json.encode_pretty({ "a": 1 })
+    assert pretty.contains("\n")
+}

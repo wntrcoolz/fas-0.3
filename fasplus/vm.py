@@ -754,7 +754,18 @@ class VM:
 
     def _spawn(self, callee):
         if isinstance(callee, FClosure):
-            task = FTask(thunk=lambda: self._call_function(callee.function_index, list(callee.captures)))
+            module = self.module
+            stdout, stderr, stdin = self.stdout, self.stderr, self.stdin
+            globals_snapshot = dict(self.globals)
+
+            def run_task():
+                # Each task gets its own interpreter state; only the immutable
+                # bytecode module and explicitly shared values are common.
+                child = VM(module, stdout=stdout, stderr=stderr, stdin=stdin)
+                child.globals = dict(globals_snapshot)
+                return child._call_function(callee.function_index, list(callee.captures))
+
+            task = FTask(thunk=run_task)
             task.thread = threading.Thread(target=task.run, daemon=True)
             task.thread.start()
             return task
@@ -1344,6 +1355,22 @@ def _string_method(text: str, method: str, args: list):
         return raw[index]
     if method == "to_string" or method == "clone":
         return text
+    # `Char` is represented as a one-character string, so the character
+    # predicates live here and answer for any string (False when longer).
+    if method == "is_digit":
+        return len(text) == 1 and text.isdigit()
+    if method == "is_alpha":
+        return len(text) == 1 and text.isalpha()
+    if method == "is_alphanumeric":
+        return len(text) == 1 and text.isalnum()
+    if method == "is_whitespace":
+        return len(text) == 1 and text.isspace()
+    if method == "is_upper":
+        return len(text) == 1 and text.isupper()
+    if method == "is_lower":
+        return len(text) == 1 and text.islower()
+    if method == "code":
+        return ord(text[0])
     raise VMError(f"String has no method `{method}`", "R0022")
 
 

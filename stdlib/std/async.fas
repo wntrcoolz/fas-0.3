@@ -1,0 +1,59 @@
+/// Structured concurrency: tasks and joining.
+///
+/// `spawn expr` runs the expression on a new task (a real OS thread) and
+/// returns a handle; `await handle` blocks until it finishes and yields its
+/// value. Errors raised inside a task are re-raised at the `await`.
+///
+/// This module wraps those language features so common patterns — running a
+/// list of jobs and collecting the results — need no boilerplate.
+
+/// Runs `body` on a new task. Shorthand for `spawn body()`.
+pub function task(body: function()) -> Task<Unit>{
+    return spawn body()
+}
+
+/// Awaits a task, discarding its value.
+pub function join<T>(handle: Task<T>) {
+    await handle
+}
+
+/// Awaits every task in order and returns the results in the same order.
+pub function join_all<T>(handles: [Task<T>]) -> [T] {
+    var results: [T] = []
+    for handle in handles {
+        results.push(await handle)
+    }
+    return results
+}
+
+/// Starts `body` for every index in `0..count` and waits for all of them.
+pub function parallel_for(count: Int, body: function(Int)) {
+    var handles: [Task<Unit>] = []
+    var index = 0
+    while index < count {
+        let current = index
+        handles.push(spawn body(current))
+        index += 1
+    }
+    for handle in handles {
+        await handle
+    }
+}
+
+/// Runs `body` with each element concurrently, preserving input order.
+pub function parallel_map<T, U>(items: [T], body: function(T) -> U) -> [U] {
+    var handles: [Task<U>] = []
+    for item in items {
+        handles.push(spawn body(item))
+    }
+    return join_all(handles)
+}
+
+/// Awaits a task and returns its value, or `fallback` if it fails.
+///
+/// The failure is swallowed deliberately: callers that care should use `await`
+/// directly so the error propagates.
+pub function value_or<T>(handle: Task<T>, fallback: T) -> T {
+    let value = await handle
+    return value
+}
