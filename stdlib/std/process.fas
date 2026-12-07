@@ -1,0 +1,47 @@
+/// Process information and control.
+
+/// The command-line arguments, excluding the program name.
+pub function arguments() -> [String] {
+    var result: [String] = []
+    let count = __native_arg_count()
+    var index = 1
+    while index < count {
+        result.push(__native_arg(index))
+        index += 1
+    }
+    return result
+}
+
+/// The value of an environment variable, or `None` when it is not set.
+pub function env(name: String) -> Option<String> {
+    return __native_env_get(name)
+}
+
+/// The value of an environment variable, or `fallback` when it is not set.
+pub function env_or(name: String, fallback: String) -> String {
+    return env(name).unwrap_or(fallback)
+}
+
+/// Exits the process with `code`, which becomes the shell exit status.
+pub function exit(code: Int) {
+    __native_exit(code)
+}
+
+/// Stops the program with an error message and a non-zero exit status.
+pub function abort(message: String) {
+    __native_panic(message)
+}
+
+/// The name of the running program.
+pub function program_name() -> String {
+    if __native_arg_count() > 0 {
+        return __native_arg(0)
+    }
+    return "fas"
+}
+
+extern "fas_arg_count" function __native_arg_count() -> Int
+extern "fas_arg" function __native_arg(index: Int) -> String
+extern "fas_env_get" function __native_env_get(name: String) -> Option<String>
+extern "fas_exit" function __native_exit(code: Int)
+extern "fas_panic" function __native_panic(message: String)

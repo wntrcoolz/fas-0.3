@@ -1,0 +1,118 @@
+/// String utilities that are easier to read in FAS+ than in the VM core.
+
+/// Repeats `text` `count` times.
+pub function repeat(text: String, count: Int) -> String {
+    if count <= 0 {
+        return ""
+    }
+    var result = ""
+    var index = 0
+    while index < count {
+        result += text
+        index += 1
+    }
+    return result
+}
+
+/// Joins list elements with `separator`.
+pub function join(items: [String], separator: String) -> String {
+    var result = ""
+    var index = 0
+    for item in items {
+        if index > 0 {
+            result += separator
+        }
+        result += item
+        index += 1
+    }
+    return result
+}
+
+/// Pads `text` on the left with `fill` until it is `width` characters wide.
+pub function pad_start(text: String, width: Int, fill: String) -> String {
+    var result = text
+    while result.len() < width {
+        result = fill + result
+    }
+    return result
+}
+
+/// Pads `text` on the right with `fill` until it is `width` characters wide.
+pub function pad_end(text: String, width: Int, fill: String) -> String {
+    var result = text
+    while result.len() < width {
+        result += fill
+    }
+    return result
+}
+
+/// Capitalises the first character and lowercases the rest.
+pub function capitalize(text: String) -> String {
+    if text.is_empty() {
+        return text
+    }
+    let first = text.substring(0, 1).to_upper()
+    return first + text.substring(1).to_lower()
+}
+
+/// Title-cases every word.
+pub function title_case(text: String) -> String {
+    let words = text.words()
+    var parts: [String] = []
+    for word in words {
+        parts.push(capitalize(word))
+    }
+    return join(parts, " ")
+}
+
+/// Reverses a string by characters (Unicode-safe).
+pub function reverse(text: String) -> String {
+    let characters = text.chars()
+    var result = ""
+    var index = characters.len() - 1
+    while index >= 0 {
+        result += string(characters[index])
+        index -= 1
+    }
+    return result
+}
+
+/// Counts how often `needle` occurs in `text` (non-overlapping).
+pub function count_occurrences(text: String, needle: String) -> Int {
+    if needle.is_empty() {
+        return 0
+    }
+    var count = 0
+    var rest = text
+    var position = rest.index_of(needle)
+    while position.is_some() {
+        count += 1
+        let found = position.unwrap()
+        rest = rest.substring(found + needle.len())
+        position = rest.index_of(needle)
+    }
+    return count
+}
+
+/// Removes leading and trailing whitespace.
+pub function trim(text: String) -> String {
+    return text.trim()
+}
+
+/// Splits text into lines, keeping empty lines.
+pub function split_lines(text: String) -> [String] {
+    return text.lines()
+}
+
+/// Returns true when `text` contains only digits.
+pub function is_numeric(text: String) -> Bool {
+    if text.is_empty() {
+        return false
+    }
+    for character in text {
+        if !character.is_digit() {
+            return false
+        }
+    }
+    return true
+}

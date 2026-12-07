@@ -1,0 +1,205 @@
+/// Collection types and generic algorithms.
+///
+/// FAS+ has four built-in collections — `[T]` list, `{K: V}` map, `{T}` set and
+/// `[T; N]` array — plus a `Stack<T>` and `Queue<T>` built here on top of them.
+/// The algorithms in this module are written in FAS+ itself, so they are
+/// visible in the source, testable, and behave the same as what the VM does.
+
+/// A last-in, first-out stack.
+pub struct Stack<T> {
+    items: [T]
+}
+
+impl<T> Stack<T> {
+    /// Creates an empty stack.
+    pub function new() -> Stack<T> {
+        return Stack<T> { items: [] }
+    }
+
+    /// Pushes a value onto the top of the stack.
+    pub function push(value: T) {
+        self.items.push(value)
+    }
+
+    /// Removes and returns the top value, or `None` when empty.
+    pub function pop() -> Option<T> {
+        if self.items.is_empty() {
+            return None
+        }
+        return Some(self.items.remove_at(self.items.len() - 1))
+    }
+
+    /// Returns the top value without removing it.
+    pub function peek() -> Option<T> {
+        if self.items.is_empty() {
+            return None
+        }
+        return Some(self.items[self.items.len() - 1])
+    }
+
+    /// Number of items on the stack.
+    pub function len() -> Int {
+        return self.items.len()
+    }
+
+    /// True when the stack holds nothing.
+    pub function is_empty() -> Bool {
+        return self.items.is_empty()
+    }
+}
+
+/// A first-in, first-out queue.
+pub struct Queue<T> {
+    items: [T]
+}
+
+impl<T> Queue<T> {
+    /// Creates an empty queue.
+    pub function new() -> Queue<T> {
+        return Queue<T> { items: [] }
+    }
+
+    /// Appends a value at the back of the queue.
+    pub function enqueue(value: T) {
+        self.items.push(value)
+    }
+
+    /// Removes and returns the value at the front, or `None` when empty.
+    /// Amortised O(n) rather than O(1); documented rather than hidden.
+    pub function dequeue() -> Option<T> {
+        if self.items.is_empty() {
+            return None
+        }
+        return Some(self.items.remove_at(0))
+    }
+
+    /// Number of queued items.
+    pub function len() -> Int {
+        return self.items.len()
+    }
+
+    /// True when the queue holds nothing.
+    pub function is_empty() -> Bool {
+        return self.items.is_empty()
+    }
+}
+
+/// Removes duplicates from a list, keeping the first occurrence's order.
+pub function unique<T>(items: [T]) -> [T] {
+    var result: [T] = []
+    for item in items {
+        if !result.contains(item) {
+            result.push(item)
+        }
+    }
+    return result
+}
+
+/// Splits `items` into consecutive groups of at most `size` elements.
+pub function chunk<T>(items: [T], size: Int) -> [[T]] {
+    var chunks: [[T]] = []
+    if size <= 0 {
+        return chunks
+    }
+    var current: [T] = []
+    for item in items {
+        current.push(item)
+        if current.len() == size {
+            chunks.push(current)
+            current = []
+        }
+    }
+    if !current.is_empty() {
+        chunks.push(current)
+    }
+    return chunks
+}
+
+/// Pairs items by index; the result is as long as the shorter input.
+pub function zip<T, U>(left: [T], right: [U]) -> [(T, U)] {
+    var pairs: [(T, U)] = []
+    var limit = min(left.len(), right.len())
+    var index = 0
+    while index < limit {
+        pairs.push((left[index], right[index]))
+        index += 1
+    }
+    return pairs
+}
+
+/// Groups items by a key produced by `key` (insertion order preserved).
+pub function group_by<T, K>(items: [T], key: function(T) -> K) -> Map<K, [T]> {
+    var groups: Map<K, [T]> = Map()
+    for item in items {
+        let k = key(item)
+        if groups.contains_key(k) {
+            var bucket = groups.get(k).unwrap()
+            bucket.push(item)
+            groups.set(k, bucket)
+        } else {
+            groups.set(k, [item])
+        }
+    }
+    return groups
+}
+
+/// Counts how often each item occurs.
+pub function counts<T>(items: [T]) -> Map<T, Int> {
+    var totals: Map<T, Int> = Map()
+    for item in items {
+        let current = totals.get(item).unwrap_or(0)
+        totals.set(item, current + 1)
+    }
+    return totals
+}
+
+/// Shallow copy of a list.
+pub function copy<T>(items: [T]) -> [T] {
+    var result: [T] = []
+    for item in items {
+        result.push(item)
+    }
+    return result
+}
+
+/// Reverses a list into a new list.
+pub function reversed<T>(items: [T]) -> [T] {
+    var result: [T] = []
+    var index = items.len() - 1
+    while index >= 0 {
+        result.push(items[index])
+        index -= 1
+    }
+    return result
+}
+
+/// The smaller of two numbers (the generic `min` is in `std.core`).
+function min(a: Int, b: Int) -> Int {
+    if a < b {
+        return a
+    }
+    return b
+}
+
+/// Flattens one level of nesting.
+pub function flatten<T>(items: [[T]]) -> [T] {
+    var result: [T] = []
+    for group in items {
+        for item in group {
+            result.push(item)
+        }
+    }
+    return result
+}
+
+/// Merges two maps; values from `right` win.
+pub function merge<K, V>(left: Map<K, V>, right: Map<K, V>) -> Map<K, V> {
+    var result: Map<K, V> = Map()
+    for pair in left.entries() {
+        result.set(pair.0, pair.1)
+    }
+    for pair in right.entries() {
+        result.set(pair.0, pair.1)
+    }
+    return result
+}
