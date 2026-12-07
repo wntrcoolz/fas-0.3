@@ -267,6 +267,9 @@ class VM:
         self.stderr = stderr or sys.stderr
         self.stdin = stdin or sys.stdin
         self.args = args or []
+        from .natives import set_program_args
+
+        set_program_args(self.args)
         self.trace = trace
         self.globals: list = list(module.globals)
         self.call_depth = 0

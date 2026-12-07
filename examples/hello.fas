@@ -1,0 +1,9 @@
+/// The smallest FAS+ program.
+///
+/// Run it with:
+///
+///     ./bin/fas run examples/hello.fas
+
+function main() {
+    print("Hello, FAS+")
+}

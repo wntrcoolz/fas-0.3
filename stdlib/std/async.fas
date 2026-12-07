@@ -48,12 +48,3 @@ pub function parallel_map<T, U>(items: [T], body: function(T) -> U) -> [U] {
     }
     return join_all(handles)
 }
-
-/// Awaits a task and returns its value, or `fallback` if it fails.
-///
-/// The failure is swallowed deliberately: callers that care should use `await`
-/// directly so the error propagates.
-pub function value_or<T>(handle: Task<T>, fallback: T) -> T {
-    let value = await handle
-    return value
-}

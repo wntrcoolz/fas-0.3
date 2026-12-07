@@ -1,0 +1,41 @@
+/// Concurrency: `spawn`, `await`, `async` functions and the std.async helpers.
+///
+///     ./bin/fas run examples/concurrency.fas
+
+import std.async
+import std.time
+
+/// Computes something expensive enough to be worth a thread.
+async function slow_square(n: Int) -> Int {
+    time.sleep(20)
+    return n * n
+}
+
+function main() {
+    // `spawn expr` starts `expr` on its own thread and returns a Task<T>.
+    let handle = spawn (6 * 7)
+    print("main keeps running while the task works")
+    print("task returned " + string(await handle))
+
+    // `async function` calls return tasks; `await` collects the value.
+    let squared = await slow_square(9)
+    print("49 and 81: " + string(squared))
+
+    // The stdlib turns the common patterns into one-liners.
+    let squares = async.parallel_map([1, 2, 3, 4],(n: Int) => n * n)
+    print(squares)
+
+    // Fire-and-forget work, joined explicitly.
+    var handles: [Task<Unit>] = []
+    for index in 0..3 {
+        handles.push(spawn { time.sleep(5) })
+    }
+    for handle in handles {
+        await handle
+    }
+    print("all background work finished")
+
+    // Time a call. `measure` returns elapsed milliseconds.
+    let elapsed = time.measure(() => { time.sleep(10) })
+    print("measured " + string(elapsed) + "ms")
+}

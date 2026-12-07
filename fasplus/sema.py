@@ -377,11 +377,20 @@ class SemanticAnalyzer:
 
     def _collect(self, module: ast.Module, module_index: int) -> None:
         info = self.modules[module_index]
-        for item in module.items:
-            try:
-                self._collect_item(item, info, module_index)
-            except _Abort:
-                continue
+        # Types first: a function may use a structure or an enumeration that is
+        # declared further down the file, so all type names must exist before
+        # any signature is resolved.
+        type_items = (ast.ImportDecl, ast.StructDecl, ast.EnumDecl, ast.InterfaceDecl, ast.TypeAlias)
+        for phase in (type_items, None):
+            for item in module.items:
+                if phase is not None and not isinstance(item, phase):
+                    continue
+                if phase is None and isinstance(item, type_items):
+                    continue
+                try:
+                    self._collect_item(item, info, module_index)
+                except _Abort:
+                    continue
 
     def _collect_item(self, item: ast.Item, info: ModuleInfo, module_index: int) -> None:
         if isinstance(item, ast.ImportDecl):

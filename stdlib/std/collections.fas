@@ -118,7 +118,7 @@ pub function chunk<T>(items: [T], size: Int) -> [[T]] {
 /// Pairs items by index; the result is as long as the shorter input.
 pub function zip<T, U>(left: [T], right: [U]) -> [(T, U)] {
     var pairs: [(T, U)] = []
-    var limit = min(left.len(), right.len())
+    let limit = min(left.len(), right.len())
     var index = 0
     while index < limit {
         pairs.push((left[index], right[index]))

@@ -38,7 +38,7 @@ Commands:
   run <file>          Compile and run a FAS+ program
   check <file>        Compile without running; report diagnostics only
   build <file>        Emit a .fasc bytecode file
-  disasm <file>       Print bytecode disassembly
+  disasm <file>       Print bytecode disassembly (.fas or .fasc)
   fmt <file>...       Format FAS+ source files (--check to verify only)
   lint <file>...      Report static-analysis warnings
   test [dir]          Run every `test` block in the directory
@@ -70,6 +70,9 @@ def cmd_run(path: str, program_args: list[str]) -> int:
     text = _read(path)
     if text is None:
         return 2
+    # Everything after `--` belongs to the program, not to `fas`.
+    if "--" in program_args:
+        program_args = program_args[program_args.index("--") + 1 :]
     out = io.StringIO()
     err = io.StringIO()
     code, result = run_source(text, name=Path(path).stem, stdout=out, stderr=err, args=program_args)
@@ -110,15 +113,30 @@ def cmd_build(path: str) -> int:
     return 0
 
 
-def cmd_disasm(path: str, as_json: bool) -> int:
+def _load_bytecode(path: str):
+    """Compile a source file, or read a `.fasc` file produced by `fas build`."""
+    if Path(path).suffix == ".fasc":
+        from .serialize import BytecodeFormatError, read_module
+
+        try:
+            return read_module(Path(path).read_bytes()), None
+        except (OSError, BytecodeFormatError) as exc:
+            print(f"fas: cannot read `{path}`: {exc}", file=sys.stderr)
+            return None, 2
     text = _read(path)
     if text is None:
-        return 2
+        return None, 2
     result = compile_source(text, name=Path(path).stem, path=path)
     if not result.ok:
         print_diagnostics(result.diagnostics, result.sources)
-        return 1
-    module = result.bytecode
+        return None, 1
+    return result.bytecode, None
+
+
+def cmd_disasm(path: str, as_json: bool) -> int:
+    module, code = _load_bytecode(path)
+    if module is None:
+        return code or 1
     if as_json:
         payload = {
             "entry": module.entry,

@@ -1040,6 +1040,7 @@ class Parser:
         if (
             isinstance(expr, (ast.PathExpr, ast.GenericRef))
             and self.at(Tok.LBRACE)
+            and not self.no_struct_lit
             and self._looks_like_struct_literal()
         ):
             path: list[str] = list(expr.segments) if isinstance(expr, ast.PathExpr) else []
@@ -1093,6 +1094,7 @@ class Parser:
                 elif (
                     isinstance(expr, (ast.Ident, ast.PathExpr))
                     and self.at(Tok.LBRACE)
+                    and not self.no_struct_lit
                     and self._looks_like_struct_literal()
                 ):
                     # `module.Type<Args> { field: value }`

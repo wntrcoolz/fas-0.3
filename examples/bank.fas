@@ -1,0 +1,69 @@
+/// Errors as values: `Result`, the `?` operator and `match`.
+///
+///     ./bin/fas run examples/bank.fas
+
+import std.string
+
+struct Account {
+    owner: String,
+    balance: Int,
+}
+
+/// Why a transaction was rejected.
+enum BankError {
+    InsufficientFunds(Int),
+    InvalidAmount,
+}
+
+function deposit(account: Account, amount: Int) -> Result<Account, BankError>{
+    if amount <= 0 {
+        return Err(BankError.InvalidAmount)
+    }
+    return Ok(Account { owner: account.owner, balance: account.balance + amount })
+}
+
+function withdraw(account: Account, amount: Int) -> Result<Account, BankError>{
+    if amount <= 0 {
+        return Err(BankError.InvalidAmount)
+    }
+    if amount > account.balance {
+        return Err(BankError.InsufficientFunds(account.balance))
+    }
+    return Ok(Account { owner: account.owner, balance: account.balance - amount })
+}
+
+/// `?` returns early with the error, so the happy path reads linearly.
+function transfer(from: Account, to: Account, amount: Int) -> Result < (Account, Account), BankError > {
+    let after_withdraw = withdraw(from, amount)?
+    let after_deposit = deposit(to, amount)?
+    return Ok((after_withdraw, after_deposit))
+}
+
+function explain(error: BankError) -> String {
+    return match error {
+        BankError.InsufficientFunds(balance) => "only " + string(balance) + " available",
+        BankError.InvalidAmount => "amounts must be positive",
+    }
+}
+
+function main() {
+    let alice = Account { owner: "Alice", balance: 100 }
+    let bob = Account { owner: "Bob", balance: 10 }
+
+    match transfer(alice, bob, 40) {
+        Ok(pair) => {
+            print("alice: " + string(pair.0.balance))
+            print("bob: " + string(pair.1.balance))
+        },
+        Err(error) => print("failed: " + explain(error)),
+    }
+
+    match transfer(alice, bob, 5000) {
+        Ok(pair) => print("unexpectedly succeeded"),
+        Err(error) => print("failed: " + explain(error)),
+    }
+
+    // `unwrap_or` for cases where a fallback is honest.
+    let safe = deposit(alice,-1).unwrap_or(alice)
+    print("balance unchanged: " + string(safe.balance))
+}

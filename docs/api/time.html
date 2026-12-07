@@ -29,6 +29,29 @@
 <pre><code>function format_duration(ms: Int) -&gt; String</code></pre>
 <p class="doc">Formats a duration given in milliseconds as readable text.</p>
 </section>
+<section id="function-now_ms">
+<h2><span class="tag">function</span>now_ms</h2>
+<pre><code>function now_ms() -&gt; Int</code></pre>
+<p class="doc">Milliseconds since the Unix epoch.</p>
+</section>
+<section id="function-epoch_seconds">
+<h2><span class="tag">function</span>epoch_seconds</h2>
+<pre><code>function epoch_seconds() -&gt; Int</code></pre>
+<p class="doc">Seconds since the Unix epoch.</p>
+</section>
+<section id="function-measure">
+<h2><span class="tag">function</span>measure</h2>
+<pre><code>function measure(body: function()) -&gt; Int</code></pre>
+<p class="doc">Runs `body` and returns how long it took in milliseconds.
+
+The measurement uses the monotonic clock, so it is unaffected by system
+clock adjustments.</p>
+</section>
+<section id="function-format_long">
+<h2><span class="tag">function</span>format_long</h2>
+<pre><code>function format_long(ms: Int) -&gt; String</code></pre>
+<p class="doc">Formats milliseconds as `1h 2m 3s`.</p>
+</section>
 </main>
 </body>
 </html>

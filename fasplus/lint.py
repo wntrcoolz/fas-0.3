@@ -14,7 +14,7 @@ L0605  shadowing an outer local with the same name
 L0606  comparing floats with `==` (rounding makes it unreliable)
 L0607  `return` at the end of a block when the typed tail would do
 L0608  a list/map/set literal that is never mutated but bound with `var`
-L0609  `to_string` inside string concatenation is redundant
+L0609  comparing against a boolean literal (`x == true`)
 L0610  a statement with no effect, such as a bare literal
 """
 
@@ -34,6 +34,13 @@ class Issue:
     line: int = 0
     column: int = 0
     help: str | None = None
+
+
+# Methods that change their receiver; binding a receiver to these requires `var`.
+_MUTATORS = {
+    "push", "push_all", "pop", "remove_at", "insert", "set", "remove", "clear",
+    "extend", "add", "sort", "reverse_in_place",
+}
 
 
 @dataclass
@@ -129,7 +136,21 @@ def _lint_function(fn: ast.FunctionDecl, add) -> list[Issue]:
             return
         if isinstance(node, ast.Ident):
             reads[node.name] = reads.get(node.name, 0) + 1
+        elif isinstance(node, ast.MethodCall):
+            # `list.push(x)` mutates through the binding without reassigning it,
+            # so a `var` binding is required even though `writes` stays empty.
+            root = node.receiver
+            while isinstance(root, (ast.Field, ast.Index)):
+                root = root.receiver
+            if isinstance(root, ast.Ident) and node.method in _MUTATORS:
+                writes[root.name] = writes.get(root.name, 0) + 1
         elif isinstance(node, ast.AssignStmt):
+            if isinstance(node.target, ast.Index):
+                root = node.target.receiver
+                while isinstance(root, (ast.Field, ast.Index)):
+                    root = root.receiver
+                if isinstance(root, ast.Ident):
+                    writes[root.name] = writes.get(root.name, 0) + 1
             target = node.target
             if isinstance(target, ast.Ident):
                 writes[target.name] = writes.get(target.name, 0) + 1
@@ -152,15 +173,14 @@ def _lint_function(fn: ast.FunctionDecl, add) -> list[Issue]:
                         node.span,
                         "Round both sides (`value.round_to(6)`) or compare a difference against an epsilon.",
                     )
-            if op == "+":
+            if op in ("==", "!="):
                 for side in (node.left, node.right):
-                    if isinstance(side, ast.Call) and isinstance(side.callee, ast.Ident) \
-                            and side.callee.name == "string" and side.args:
+                    if isinstance(side, ast.BoolLit):
                         add(
                             "L0609",
-                            "`string(x)` inside `+` concatenation is redundant",
-                            side.span,
-                            "String concatenation converts operands automatically.",
+                            f"comparing with `{'true' if side.value else 'false'}` is redundant",
+                            node.span,
+                            "Use the value itself, or `!value` for the negated case.",
                         )
         elif isinstance(node, ast.IfExpr):
             cond = node.cond
@@ -180,6 +200,9 @@ def _lint_function(fn: ast.FunctionDecl, add) -> list[Issue]:
 
     # Unused parameters and locals.
     for param in fn.params:
+        if param.name.startswith("_"):
+            # A leading underscore is the conventional "intentionally unused".
+            continue
         if reads.get(param.name, 0) == 0:
             add("L0604", f"parameter `{param.name}` is never read", param.name_span or param.span,
                 "Remove it, or prefix the name with `_` to say it is intentionally unused.")

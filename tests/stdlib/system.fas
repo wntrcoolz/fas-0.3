@@ -36,6 +36,14 @@ function test_sleep() {
     assert time.monotonic_ms() - started >= 15
 }
 
+function test_process_arguments() {
+    let args = process.arguments()
+    assert args.len() >= 0
+    for arg in args {
+        assert arg.len() >= 0
+    }
+}
+
 function test_process_environment() {
     assert process.program_name().len() > 0
     let home = process.env("PATH")

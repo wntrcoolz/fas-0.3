@@ -160,14 +160,24 @@ def fas_env_get(name) -> object:
     return FVariant(-1, "Option", "None", []) if value is None else FVariant(-2, "Option", "Some", [value])
 
 
+# Arguments of the running FAS+ program. Index 0 is the program name; the VM
+# overwrites this when it is created, so library code never sees `sys.argv`.
+_PROGRAM_ARGS: list[str] = ["fas"]
+
+
+def set_program_args(args: list[str]) -> None:
+    global _PROGRAM_ARGS
+    _PROGRAM_ARGS = ["fas"] + list(args)
+
+
 def fas_arg_count() -> int:
-    return len(sys.argv)
+    return len(_PROGRAM_ARGS)
 
 
 def fas_arg(index) -> str:
     position = _as_int(index, "argument")
-    if 0 <= position < len(sys.argv):
-        return sys.argv[position]
+    if 0 <= position < len(_PROGRAM_ARGS):
+        return _PROGRAM_ARGS[position]
     return ""
 
 

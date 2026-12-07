@@ -1,0 +1,55 @@
+/// A small command-line todo list, backed by a text file.
+///
+///     ./bin/fas run examples/todo.fas -- add "write the docs"
+///     ./bin/fas run examples/todo.fas -- list
+///     ./bin/fas run examples/todo.fas -- done 2
+
+import std.fs
+import std.process
+
+const STORE: String = "/tmp/fasplus-todo.txt"
+
+function load() -> [String] {
+    return fs.read_lines(STORE).unwrap_or([])
+}
+
+function save(lines: [String]) {
+    fs.write_lines(STORE, lines).unwrap()
+}
+
+function main() {
+    let args = process.arguments()
+    let command = if args.is_empty() { "list" } else { args[0] }
+    var lines = load()
+    match command {
+        "add" => {
+            lines.push(args[1])
+            save(lines)
+            print("added: " + args[1])
+        },
+        "done" => {
+            let index = args[1].parse_int().unwrap_or(0)
+            if index >= 1 && index <= lines.len() {
+                let removed = lines.remove_at(index - 1)
+                save(lines)
+                print("done: " + removed)
+            } else {
+                print("no such item")
+            }
+        },
+        "clear" => {
+            save([])
+            print("cleared")
+        },
+        _ => {
+            if lines.is_empty() {
+                print("nothing to do")
+            }
+            var index = 1
+            for line in lines {
+                print(string(index) + ". " + line)
+                index += 1
+            }
+        },
+    }
+}
