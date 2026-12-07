@@ -26,7 +26,7 @@ function test_format_long() {
 }
 
 function test_measure() {
-    let elapsed = time.measure(() => { let x = 1 + 1 })
+    let elapsed = time.measure(() => { print("") })
     assert elapsed >= 0
 }
 
@@ -102,4 +102,92 @@ function test_thread_run_load() {
     let elapsed = thread.run_load(4, 2,() => { seen.push(1) })
     assert elapsed >= 0
     assert seen.len() == 4
+}
+
+// The website is part of the toolchain, so its behaviour is testable from FAS+.
+struct WebResult {
+    ok: Bool,
+    phase: String,
+    stdout: String,
+    stderr: String,
+}
+
+function web_run(source: String) -> WebResult {
+    let raw = __web_run(source)
+    return WebResult {
+        ok: bool(raw["ok"]),
+        phase: string(raw["phase"]),
+        stdout: string(raw["stdout"]),
+        stderr: string(raw["stderr"]),
+    }
+}
+
+function web_build_archive() -> Int {
+    return __web_archive()
+}
+
+function web_archive_members() -> [String] {
+    return __web_archive_members()
+}
+
+function web_markdown(text: String) -> String {
+    return __web_markdown(text)
+}
+
+extern "fas_web_archive" function __web_archive() -> Int
+extern "fas_web_archive_members" function __web_archive_members() -> [String]
+extern "fas_web_run" function __web_run(source: String) -> Map < String, Any >
+extern "fas_web_markdown" function __web_markdown(text: String) -> String
+
+function test_web_archive_contents() {
+    // The download is built in memory; check it is a valid zip of the toolchain.
+    let archive_size = web_build_archive()
+    assert archive_size > 10_000
+    let names = web_archive_members()
+    var has_fas = false
+    var has_stdlib = false
+    for name in names {
+        if name == "fasplus-0.3.0/bin/fas" {
+            has_fas = true
+        }
+        if name.contains("fasplus-0.3.0/stdlib/std/core.fas") {
+            has_stdlib = true
+        }
+    }
+    assert has_fas
+    assert has_stdlib
+}
+
+function test_web_playground_runs() {
+    let result = web_run("function main() { print(6 * 7) }")
+    assert result.ok
+    assert result.stdout == "42\n"
+}
+
+function test_web_playground_reports_compile_errors() {
+    let result = web_run("function main() {\n    let x: Int = \"text\"\n}")
+    assert!result.ok
+    assert result.phase == "compile"
+    assert result.stderr.contains("E0231")
+}
+
+function test_web_playground_reports_runtime_errors() {
+    let result = web_run("function main() {\n    let values = [1]\n    print(values[9])\n}")
+    assert!result.ok
+    assert result.phase == "runtime"
+    assert result.stderr.contains("R0017")
+}
+
+function test_web_playground_stops_runaway_loops() {
+    let result = web_run("function main() {\n    var i = 0\n    loop { i += 1 }\n}")
+    assert!result.ok
+    assert result.stderr.contains("R0031")
+}
+
+function test_web_markdown_renders() {
+    let html = web_markdown("# Title\n\nSome `code` and **bold**.\n\n```fas\nprint(1)\n```\n")
+    assert html.contains("<h1 id=\"title\">Title</h1>")
+    assert html.contains("<code>code</code>")
+    assert html.contains("<strong>bold</strong>")
+    assert html.contains("print(1)")
 }

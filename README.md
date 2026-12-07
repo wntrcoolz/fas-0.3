@@ -46,6 +46,7 @@ No installation, no dependencies: Python 3.11+ is enough.
 * [Language tour](#language-tour)
 * [Standard library](#standard-library)
 * [Project layout](#project-layout)
+* [The website and playground](#the-website-and-playground)
 * [Testing](#testing)
 * [Using FAS+ from an AI builder](#using-fas-from-an-ai-builder)
 * [Documentation](#documentation)
@@ -96,6 +97,8 @@ entry = "src/main.fas"
 | `fas doc DIR` | Generate HTML documentation into `docs/api`. |
 | `fas new NAME` | Scaffold a project. |
 | `fas add PKG[@VER]` | Record a dependency in `fas.toml`. |
+| `fas web [--port N]` | Serve the website: landing page, downloads and a browser playground. |
+| `fas web --build DIR` | Write a static copy of the site for any static host. |
 
 Exit codes: `0` success, `1` compile/runtime/lint failure, `2` usage error.
 
@@ -237,6 +240,7 @@ fasplus/               the toolchain
 stdlib/std/*.fas       the standard library, written in FAS+
 tests/                 the regression suite (97 tests, `fas test tests/`)
 examples/              complete programs
+web/                   the website: landing page, playground, stylesheet, script
 docs/                  specification, architecture, reference, tutorials, generated API
 ```
 
@@ -245,6 +249,37 @@ payload length and a JSON module description containing the constant pool,
 structure/variant layouts and bytecode with line tables.
 
 ---
+
+## The website and playground
+
+`fas web` serves the whole site from the same process that serves downloads and
+runs code in the browser playground:
+
+```bash
+./bin/fas web                 # http://localhost:8000
+./bin/fas web --port 9000     # another port
+./bin/fas web --build site/   # static copy, no live execution
+```
+
+What it serves:
+
+| Route | Contents |
+| --- | --- |
+| `/` | landing page: install instructions for the VS Code terminal, guides, playground |
+| `/download/fasplus-0.3.0.zip` | the entire toolchain, zipped in memory (stdlib, tests, examples, docs, website) |
+| `/install.sh` | one-line installer that unpacks into `~/.fasplus` and prints the PATH line |
+| `/docs/{tour,language,stdlib,architecture,readme}` | the repository's Markdown docs, rendered to HTML |
+| `/api/run` | `POST {"source": "..."}` → compiles and runs it, returns stdout, stderr, timing |
+| `/api/format` | `POST {"source": "..."}` → formatted source |
+| `/api/examples`, `/files/*.fas` | the example programs, loaded by the playground's picker |
+
+The playground runs the real compiler and VM: a program that fails to type-check
+shows the same `E0231` diagnostic a local `fas check` would. Runs are capped at
+a few hundred thousand instructions and five seconds so a runaway loop cannot
+pin the server — `fas run` has no such limit.
+
+The site has no build step and no dependencies; it is HTML, one CSS file, one
+JavaScript file, and `fasplus/web.py`.
 
 ## Testing
 

@@ -280,6 +280,9 @@ class VM:
             (layout.enum_name, layout.name): index for index, layout in enumerate(module.variants)
         }
         self.steps = 0
+        # Optional ceiling on executed instructions; `fas web` sets it so a
+        # runaway loop in the browser playground cannot pin the server.
+        self.step_budget: int | None = None
         self.start_time = 0.0
         global _INVOKE_HOOK
         _INVOKE_HOOK = self._invoke
@@ -368,12 +371,19 @@ class VM:
         locals_ = frame.locals
         pc = 0
         n = len(code)
+        budget = self.step_budget
         step = 0
         while pc < n:
             opcode = code[pc]
             pc += 1
             step += 1
             self.steps += 1
+            if budget is not None and self.steps > budget:
+                raise VMError(
+                    f"the program ran for more than {budget} instructions and was stopped",
+                    "R0031",
+                    "Long-running programs need a host process; the playground limits work per run.",
+                )
             try:
                 if opcode == Op.CONST:
                     index, pc = read_varint(code, pc)

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAS+ — a small, statically typed language</title>
+<meta name="description" content="FAS+ is a small statically typed language with its own bytecode compiler, formatter, linter, test runner and standard library. Download it, or write FAS+ right here in your browser.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90' font-family='monospace' fill='%237dd3fc'>F+</text></svg>">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="/"><span class="brand-mark">F+</span> <span>FAS+</span></a>
+  <nav>
+    <a href="#install">Install</a>
+    <a href="#playground">Playground</a>
+    <a href="#learn">Guides</a>
+    <a href="#reference">Reference</a>
+    <a class="nav-cta" href="/download/fasplus-0.3.0.zip" download>Download 0.3.0</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <h1>Write once. Compile to bytecode. Run anywhere.</h1>
+  <p class="lede">
+    FAS+ is a small, statically typed language with a real compiler, formatter,
+    linter, test runner and twelve-module standard library — all in one
+    dependency-free Python toolchain.
+  </p>
+
+  <div class="hero-actions">
+    <a class="button primary" href="/download/fasplus-0.3.0.zip" download>
+      Download FAS+ 0.3.0
+    </a>
+    <a class="button" href="#playground">Try it in the browser</a>
+  </div>
+
+  <div class="terminal">
+    <div class="terminal-bar">
+      <span></span><span></span><span></span>
+      <em>VS Code terminal · bash</em>
+      <button class="copy" data-copy="unzip fasplus-0.3.0.zip && cd fasplus-0.3.0 && ./bin/fas run examples/hello.fas" title="Copy the commands">copy</button>
+    </div>
+<pre class="terminal-body"><span class="t-prompt">$</span> unzip fasplus-0.3.0.zip
+<span class="t-prompt">$</span> cd fasplus-0.3.0
+<span class="t-prompt">$</span> ./bin/fas version
+<span class="t-out">FAS+ 0.3.0</span>
+<span class="t-prompt">$</span> ./bin/fas new myproject
+<span class="t-out">created project `myproject`</span>
+<span class="t-prompt">$</span> ./bin/fas run examples/hello.fas
+<span class="t-out">Hello, FAS+</span></pre>
+  </div>
+
+  <pre class="hero-code"><code><span class="k">import</span> std.async
+
+<span class="k">struct</span> <span class="t">Point</span> { x: <span class="t">Int</span>, y: <span class="t">Int</span> }
+
+<span class="k">impl</span> <span class="t">Point</span> {
+    <span class="k">function</span> <span class="f">length_squared</span>() -&gt; <span class="t">Int</span> {
+        <span class="k">return</span> self.x * self.x + self.y * self.y
+    }
+}
+
+<span class="k">async function</span> <span class="f">compute</span>() -&gt; <span class="t">Int</span> { <span class="k">return</span> <span class="n">42</span> }
+
+<span class="k">function</span> <span class="f">main</span>() {
+    <span class="k">let</span> p = <span class="t">Point</span> { x: <span class="n">3</span>, y: <span class="n">4</span> }
+    print(p.length_squared())          <span class="c">// 25</span>
+    print(async.parallel_map([<span class="n">1</span>, <span class="n">2</span>],
+        (n: <span class="t">Int</span>) =&gt; n * n))         <span class="c">// [1, 4]</span>
+    print(<span class="k">await</span> compute())            <span class="c">// 42</span>
+}</code></pre>
+</section>
+
+<section id="install" class="section">
+  <h2>Install</h2>
+  <p class="section-lede">
+    FAS+ needs Python 3.11 or newer and nothing else. No pip, no Node, no build
+    step. Pick the way that fits your terminal.
+  </p>
+
+  <div class="grid three">
+    <article class="card">
+      <h3>1 · Download the archive</h3>
+      <p>Everything: compiler, standard library, examples, tests, docs and this website.</p>
+      <a class="button primary block" href="/download/fasplus-0.3.0.zip" download>
+        fasplus-0.3.0.zip
+      </a>
+      <pre class="mini"><code>unzip fasplus-0.3.0.zip
+cd fasplus-0.3.0
+./bin/fas run examples/hello.fas</code></pre>
+    </article>
+
+    <article class="card">
+      <h3>2 · One-line install</h3>
+      <p>Downloads the archive into <code>~/.fasplus</code> and tells you what to add to your PATH.</p>
+      <a class="button block" href="/install.sh" download>Download install.sh</a>
+      <pre class="mini"><code>sh install.sh
+export PATH="$HOME/.fasplus/bin:$PATH"
+fas version</code></pre>
+    </article>
+
+    <article class="card">
+      <h3>3 · Run the site locally</h3>
+      <p>Serve this page and the playground from your own machine, including a local download.</p>
+      <pre class="mini"><code>./bin/fas web
+# http://localhost:8000</code></pre>
+      <p class="hint">Bind another port with <code>fas web --port 9000</code>.</p>
+    </article>
+  </div>
+
+  <div class="panel">
+    <h3>Using it from the VS Code terminal</h3>
+    <ol class="steps">
+      <li>Open a terminal pane: <kbd>Ctrl</kbd>+<kbd>`</kbd>.</li>
+      <li>Unzip the download wherever you keep tools, then run <code>./bin/fas version</code> to confirm.</li>
+      <li>Optional — put <code>fas</code> on your PATH so it works from any folder:
+        <pre class="mini"><code>echo 'export PATH="'"$PWD"'/bin:$PATH"' &gt;&gt; ~/.bashrc
+source ~/.bashrc</code></pre></li>
+      <li>Scaffold and run: <code>fas new demo &amp;&amp; cd demo &amp;&amp; fas run src/main.fas</code>.</li>
+      <li>Useful companions: <code>fas fmt</code> before saving, <code>fas lint</code> as a problem matcher, <code>fas test</code> as your test task.</li>
+    </ol>
+    <p class="hint">
+      Any terminal works — bash, zsh, PowerShell via WSL, or the terminal built
+      into VS Code, Cursor, Zed or JetBrains IDEs.
+    </p>
+  </div>
+</section>
+
+<section id="playground" class="section">
+  <h2>Playground</h2>
+  <p class="section-lede">
+    This editor compiles and runs real FAS+ — the same compiler and virtual
+    machine you just downloaded. Nothing leaves this server.
+  </p>
+
+  <div class="playground">
+    <div class="pg-toolbar">
+      <label class="select">
+        <span>Example</span>
+        <select id="examples"><option value="">hello.fas</option></select>
+      </label>
+      <button id="run" class="button primary small">Run <kbd>Ctrl</kbd>+<kbd>Enter</kbd></button>
+      <button id="format" class="button small">Format</button>
+      <button id="reset" class="button small ghost">Reset</button>
+      <span id="status" class="status">ready</span>
+    </div>
+
+    <div class="pg-body">
+      <div class="editor-wrap">
+        <div class="gutter" id="gutter">1</div>
+        <pre class="highlight" id="highlight" aria-hidden="true"></pre>
+        <textarea id="editor" spellcheck="false" autocapitalize="off"
+                  autocomplete="off" autocorrect="off" wrap="off">// FAS+ playground — press Ctrl+Enter to run.
+
+import std.async
+
+function main() {
+    print("Hello, FAS+")
+    print(async.parallel_map([1, 2, 3], (n: Int) => n * n))
+}</textarea>
+      </div>
+      <div class="output">
+        <div class="output-bar">
+          <button class="tab active" data-pane="stdout">Output</button>
+          <button class="tab" data-pane="stderr">Diagnostics</button>
+          <span id="timing" class="timing"></span>
+        </div>
+        <pre id="stdout" class="pane active"></pre>
+        <pre id="stderr" class="pane"></pre>
+      </div>
+    </div>
+    <p class="hint">
+      Programs are limited to a few seconds and a few hundred thousand instructions. Long-running
+      work belongs in a real process — download FAS+ for that.
+    </p>
+  </div>
+</section>
+
+<section id="learn" class="section">
+  <h2>Guides</h2>
+  <div class="grid three">
+    <a class="card link" href="/docs/tour">
+      <h3>Twenty-minute tour</h3>
+      <p>From hello world to closures, enums, <code>Result</code> and threads — in runnable chunks.</p>
+      <span class="more">Read the tour →</span>
+    </a>
+    <a class="card link" href="/docs/language">
+      <h3>Language specification</h3>
+      <p>Grammar, types, ownership rules, diagnostics and the bytecode format.</p>
+      <span class="more">Open the spec →</span>
+    </a>
+    <a class="card link" href="/docs/stdlib">
+      <h3>Standard library</h3>
+      <p>Every module and every built-in method, with signatures and examples.</p>
+      <span class="more">Browse the reference →</span>
+    </a>
+    <a class="card link" href="/docs/architecture">
+      <h3>How it is built</h3>
+      <p>Lexer, parser, type checker, compiler and VM — and why each is shaped the way it is.</p>
+      <span class="more">Read the architecture →</span>
+    </a>
+    <a class="card link" href="/docs/readme">
+      <h3>README</h3>
+      <p>Quick start, the whole toolchain, and how to drive FAS+ from an AI builder.</p>
+      <span class="more">Open the README →</span>
+    </a>
+    <a class="card link" href="#playground">
+      <h3>Examples</h3>
+      <p>Load any program from <code>examples/</code> into the playground and run it.</p>
+      <span class="more">Try them above →</span>
+    </a>
+  </div>
+</section>
+
+<section id="reference" class="section">
+  <h2>What is in the box</h2>
+  <div class="grid three">
+    <article class="card">
+      <h4>Toolchain</h4>
+      <ul class="ticks">
+        <li><code>run</code> · <code>check</code> · <code>build</code> · <code>disasm</code></li>
+        <li><code>fmt</code> with <code>--check</code></li>
+        <li><code>lint</code> (ten rules)</li>
+        <li><code>test</code> discovery and runner</li>
+        <li><code>doc</code> HTML generator</li>
+        <li><code>new</code> · <code>add</code> · <code>web</code></li>
+      </ul>
+    </article>
+    <article class="card">
+      <h4>Language</h4>
+      <ul class="ticks">
+        <li>Static types with inference</li>
+        <li>Structures, generics, interfaces</li>
+        <li>Enums with payloads and <code>match</code></li>
+        <li><code>Option</code> / <code>Result</code> and <code>?</code></li>
+        <li>Closures and higher-order helpers</li>
+        <li>Real threads: <code>spawn</code>, <code>await</code>, <code>async function</code></li>
+      </ul>
+    </article>
+    <article class="card">
+      <h4>Standard library</h4>
+      <ul class="ticks">
+        <li><code>core</code> · <code>math</code> · <code>string</code></li>
+        <li><code>collections</code> · <code>json</code> · <code>fs</code> · <code>io</code></li>
+        <li><code>encoding</code> · <code>crypto</code></li>
+        <li><code>time</code> · <code>process</code></li>
+        <li><code>async</code> · <code>thread</code></li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<footer>
+  <p>FAS+ 0.3.0 · language version 0.3 · MIT-spirited and dependency-free.</p>
+  <p class="hint">
+    <a href="/download/fasplus-0.3.0.zip">Download</a> ·
+    <a href="#playground">Playground</a> ·
+    <a href="/docs/language">Specification</a> ·
+    <a href="/docs/stdlib">Standard library</a>
+  </p>
+</footer>
+
+<script src="/playground.js"></script>
+</body>
+</html>

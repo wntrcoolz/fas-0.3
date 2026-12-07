@@ -611,6 +611,42 @@ def fas_md5(text) -> str:
 # --------------------------------------------------------------------------
 # The registry
 # --------------------------------------------------------------------------
+# --------------------------------------------------------------------------
+# Website and playground (`fas web`)
+# --------------------------------------------------------------------------
+def fas_web_archive() -> int:
+    """Size in bytes of the toolchain download the website serves."""
+    from .web import build_archive
+
+    return len(build_archive())
+
+
+def fas_web_archive_members() -> FList:
+    """Archive-relative names of every file in the download."""
+    from .web import ROOT, VERSION, _archive_members
+
+    return FList([f"fasplus-{VERSION}/{p.relative_to(ROOT).as_posix()}" for p in _archive_members()])
+
+
+def fas_web_run(source) -> FMap:
+    """Compiles and runs FAS+ source the way the browser playground does."""
+    from .web import run_playground
+
+    text = _as_str(source, "source")
+    result = run_playground(text)
+    payload = FMap()
+    for key, value in result.items():
+        payload.set(key, value)
+    return payload
+
+
+def fas_web_markdown(text) -> str:
+    """Renders the Markdown subset used by the documentation as HTML."""
+    from .web import render_markdown
+
+    return render_markdown(_as_str(text, "text"))
+
+
 NATIVE = {
     # time
     "fas_now_ms": fas_now_ms,
@@ -670,4 +706,9 @@ NATIVE = {
     "fas_utf8_encode": fas_utf8_encode,
     "fas_utf8_decode": fas_utf8_decode,
     "fas_md5": fas_md5,
+    # website and playground tooling (`fas web`)
+    "fas_web_archive": fas_web_archive,
+    "fas_web_archive_members": fas_web_archive_members,
+    "fas_web_run": fas_web_run,
+    "fas_web_markdown": fas_web_markdown,
 }

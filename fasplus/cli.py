@@ -12,6 +12,7 @@ Subcommands
 ``fas doc DIR``         generate HTML documentation
 ``fas new NAME``        scaffold a project
 ``fas add PKG``         record a dependency in ``fas.toml``
+``fas web``             serve the website, downloads and browser playground
 ``fas version``         print version information
 
 Exit codes: 0 success, 1 compile/runtime/lint failure, 2 usage error.
@@ -45,6 +46,8 @@ Commands:
   doc <dir>           Generate HTML documentation into docs/api
   new <name>          Create a new project directory
   add <package>       Add a dependency to fas.toml
+  web [--port N]      Serve the FAS+ website, downloads and playground
+  web --build DIR     Write a static copy of the site (no live playground)
   version             Show the FAS+ version
 
 Options:
@@ -308,6 +311,39 @@ def main(argv: list[str] | None = None) -> int:
             if not rest:
                 return _fail("`fas new` needs a project name")
             return cmd_new(rest[0])
+        if command == "web":
+            from .web import serve
+
+            host = "0.0.0.0"
+            port = 8000
+            rest_args = list(rest)
+            while rest_args:
+                arg = rest_args.pop(0)
+                if arg in ("--port", "-p") and rest_args:
+                    try:
+                        port = int(rest_args.pop(0))
+                    except ValueError:
+                        return _fail("`--port` needs a number")
+                elif arg.startswith("--port="):
+                    try:
+                        port = int(arg.split("=", 1)[1])
+                    except ValueError:
+                        return _fail("`--port` needs a number")
+                elif arg in ("--host", "-H") and rest_args:
+                    host = rest_args.pop(0)
+                elif arg.startswith("--host="):
+                    host = arg.split("=", 1)[1]
+                elif arg in ("--build", "--static") and rest_args:
+                    from .web import build_site
+
+                    return build_site(Path(rest_args.pop(0)))
+                elif arg.startswith("--build=") or arg.startswith("--static="):
+                    from .web import build_site
+
+                    return build_site(Path(arg.split("=", 1)[1]))
+                else:
+                    return _fail(f"unknown option for `web`: {arg}")
+            return serve(host, port)
         if command == "add":
             if not rest:
                 return _fail("`fas add` needs a package name")

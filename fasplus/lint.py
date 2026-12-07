@@ -207,6 +207,8 @@ def _lint_function(fn: ast.FunctionDecl, add) -> list[Issue]:
             add("L0604", f"parameter `{param.name}` is never read", param.name_span or param.span,
                 "Remove it, or prefix the name with `_` to say it is intentionally unused.")
     for name, stmt, mutable in declared:
+        if name.startswith("_"):
+            continue
         if reads.get(name, 0) == 0 and writes.get(name, 0) == 0:
             add("L0604", f"`{name}` is declared but never used", stmt.span,
                 "Remove the binding, or use it.")
