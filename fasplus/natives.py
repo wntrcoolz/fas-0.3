@@ -647,6 +647,13 @@ def fas_web_markdown(text) -> str:
     return render_markdown(_as_str(text, "text"))
 
 
+def fas_web_install_script(base) -> str:
+    """The install.sh a visitor at `base` should pipe into a shell."""
+    from .web import install_script
+
+    return install_script(_as_str(base, "base"))
+
+
 NATIVE = {
     # time
     "fas_now_ms": fas_now_ms,
@@ -711,4 +718,5 @@ NATIVE = {
     "fas_web_archive_members": fas_web_archive_members,
     "fas_web_run": fas_web_run,
     "fas_web_markdown": fas_web_markdown,
+    "fas_web_install_script": fas_web_install_script,
 }

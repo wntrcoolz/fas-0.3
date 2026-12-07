@@ -48,6 +48,7 @@ Commands:
   add <package>       Add a dependency to fas.toml
   web [--port N]      Serve the FAS+ website, downloads and playground
   web --build DIR     Write a static copy of the site (no live playground)
+  web --public URL    Origin used in the install one-liner, e.g. https://fas.plus
   version             Show the FAS+ version
 
 Options:
@@ -312,10 +313,12 @@ def main(argv: list[str] | None = None) -> int:
                 return _fail("`fas new` needs a project name")
             return cmd_new(rest[0])
         if command == "web":
-            from .web import serve
+            from .web import build_site, serve
 
             host = "0.0.0.0"
             port = 8000
+            public_url = ""
+            build_dir = None
             rest_args = list(rest)
             while rest_args:
                 arg = rest_args.pop(0)
@@ -333,17 +336,19 @@ def main(argv: list[str] | None = None) -> int:
                     host = rest_args.pop(0)
                 elif arg.startswith("--host="):
                     host = arg.split("=", 1)[1]
+                elif arg in ("--public", "-u") and rest_args:
+                    public_url = rest_args.pop(0)
+                elif arg.startswith("--public="):
+                    public_url = arg.split("=", 1)[1]
                 elif arg in ("--build", "--static") and rest_args:
-                    from .web import build_site
-
-                    return build_site(Path(rest_args.pop(0)))
+                    build_dir = Path(rest_args.pop(0))
                 elif arg.startswith("--build=") or arg.startswith("--static="):
-                    from .web import build_site
-
-                    return build_site(Path(arg.split("=", 1)[1]))
+                    build_dir = Path(arg.split("=", 1)[1])
                 else:
                     return _fail(f"unknown option for `web`: {arg}")
-            return serve(host, port)
+            if build_dir is not None:
+                return build_site(build_dir, public_url)
+            return serve(host, port, public_url)
         if command == "add":
             if not rest:
                 return _fail("`fas add` needs a package name")

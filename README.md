@@ -46,6 +46,7 @@ No installation, no dependencies: Python 3.11+ is enough.
 * [Language tour](#language-tour)
 * [Standard library](#standard-library)
 * [Project layout](#project-layout)
+* [Install](#install)
 * [The website and playground](#the-website-and-playground)
 * [Testing](#testing)
 * [Using FAS+ from an AI builder](#using-fas-from-an-ai-builder)
@@ -55,6 +56,16 @@ No installation, no dependencies: Python 3.11+ is enough.
 ---
 
 ## Quick start
+
+Install it the way the website does — one line, from any terminal:
+
+```bash
+curl -fsSL https://your-host/install.sh | sh
+fas version
+fas run examples/hello.fas
+```
+
+Or run it from a checkout, with no installation at all:
 
 ```bash
 git clone <this repository> && cd FAST
@@ -97,8 +108,8 @@ entry = "src/main.fas"
 | `fas doc DIR` | Generate HTML documentation into `docs/api`. |
 | `fas new NAME` | Scaffold a project. |
 | `fas add PKG[@VER]` | Record a dependency in `fas.toml`. |
-| `fas web [--port N]` | Serve the website: landing page, downloads and a browser playground. |
-| `fas web --build DIR` | Write a static copy of the site for any static host. |
+| `fas web [--port N] [--public URL]` | Serve the website: landing page, terminal installer, downloads and a browser playground. |
+| `fas web --build DIR [--public URL]` | Write a static copy of the site for any static host. |
 
 Exit codes: `0` success, `1` compile/runtime/lint failure, `2` usage error.
 
@@ -238,9 +249,9 @@ fasplus/               the toolchain
   pipeline.py          compile_source / run_source / module resolution
   cli.py  format.py  lint.py  testing.py  docs.py  serialize.py
 stdlib/std/*.fas       the standard library, written in FAS+
-tests/                 the regression suite (97 tests, `fas test tests/`)
+tests/                 the regression suite (105 tests, `fas test tests/`)
 examples/              complete programs
-web/                   the website: landing page, playground, stylesheet, script
+web/                   the website: landing page, logo, playground, stylesheet, script
 docs/                  specification, architecture, reference, tutorials, generated API
 ```
 
@@ -250,36 +261,58 @@ structure/variant layouts and bytecode with line tables.
 
 ---
 
+## Install
+
+The site's install path is a single command. Nothing is unzipped by hand:
+
+```bash
+curl -fsSL https://your-host/install.sh | sh
+```
+
+`install.sh` is generated per request: it names the host you reached (honouring
+`X-Forwarded-Proto` and `X-Forwarded-Host`), downloads `fasplus-0.3.0.tar.gz`,
+unpacks it into `~/.fasplus`, symlinks `~/.local/bin/fas`, and prints the PATH
+line to add if the command is not found. It needs `python3` (3.11+) and `tar` —
+both present on macOS and virtually every Linux box. Re-running it upgrades.
+
+Set `FAS_HOME` to install elsewhere and `FAS_BASE` to mirror the download. The
+tarball and the zip are both served for people who would rather inspect first.
+
 ## The website and playground
 
 `fas web` serves the whole site from the same process that serves downloads and
 runs code in the browser playground:
 
 ```bash
-./bin/fas web                 # http://localhost:8000
-./bin/fas web --port 9000     # another port
-./bin/fas web --build site/   # static copy, no live execution
+./bin/fas web                          # http://localhost:8000
+./bin/fas web --port 9000              # another port
+./bin/fas web --public https://fas.plus  # bake a real origin into the one-liner
+./bin/fas web --build site/            # static copy, no live execution
 ```
 
 What it serves:
 
 | Route | Contents |
 | --- | --- |
-| `/` | landing page: install instructions for the VS Code terminal, guides, playground |
-| `/download/fasplus-0.3.0.zip` | the entire toolchain, zipped in memory (stdlib, tests, examples, docs, website) |
-| `/install.sh` | one-line installer that unpacks into `~/.fasplus` and prints the PATH line |
-| `/docs/{tour,language,stdlib,architecture,readme}` | the repository's Markdown docs, rendered to HTML |
+| `/` | landing page: the terminal one-liner, toolchain overview, language tour, playground |
+| `/install.sh` | the installer, rendered with the origin of the request that asked for it |
+| `/download/fasplus-0.3.0.tar.gz` | the toolchain as a tarball — what `install.sh` unpacks |
+| `/download/fasplus-0.3.0.zip` | the same tree zipped, for offline and Windows installs |
+| `/docs/{tour,language,stdlib,architecture,readme}` | the repository's Markdown docs, rendered inside the site chrome |
 | `/api/run` | `POST {"source": "..."}` → compiles and runs it, returns stdout, stderr, timing |
 | `/api/format` | `POST {"source": "..."}` → formatted source |
 | `/api/examples`, `/files/*.fas` | the example programs, loaded by the playground's picker |
 
 The playground runs the real compiler and VM: a program that fails to type-check
 shows the same `E0231` diagnostic a local `fas check` would. Runs are capped at
-a few hundred thousand instructions and five seconds so a runaway loop cannot
-pin the server — `fas run` has no such limit.
+800,000 instructions and five seconds so a runaway loop cannot pin the server —
+`fas run` has no such limit.
 
-The site has no build step and no dependencies; it is HTML, one CSS file, one
-JavaScript file, and `fasplus/web.py`.
+The generated HTML for `/` keeps the string `__FAS_ORIGIN__` where the host
+belongs; the server substitutes it per request, and `--build` substitutes
+`--public` (or `FAS_PUBLIC_URL`) at export time. The site has no build step and
+no dependencies: HTML, one CSS file, one JavaScript file, two SVG logos and
+`fasplus/web.py`.
 
 ## Testing
 
@@ -291,7 +324,7 @@ JavaScript file, and `fasplus/web.py`.
 ok   basics::test_integer_arithmetic
 ok   basics::test_float_arithmetic
 ...
-97 passed, 0 failed, 97 total
+105 passed, 0 failed, 105 total
 ```
 
 A test is a top-level `function test_something()`; it passes when it returns
@@ -488,7 +521,7 @@ if code != 0:
 Version 0.3.0, language version 0.3.
 
 * Compiler, VM, CLI, formatter, linter, test runner and doc generator are
-  implemented and exercised by 97 tests.
+  implemented and exercised by 105 tests.
 * The standard library has twelve modules.
 * Concurrency is real (OS threads), with `Task<T>`, `spawn`, `await` and
   `async function`.

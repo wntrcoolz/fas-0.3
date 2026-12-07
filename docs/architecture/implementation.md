@@ -177,14 +177,29 @@ three things from one process:
 * a JSON API that compiles and runs submitted source with the same pipeline and
   VM as the CLI.
 
-The download archive is built in memory from the repository itself, so a
-download can never drift from the code that is running. Playground executions
+Downloads are built in memory from the repository itself, so a download can
+never drift from the code that is running. Two formats come out of the same
+tree: a `.tar.gz` that `install.sh` unpacks (it needs nothing but `tar`, and
+keeps `bin/fas` executable) and a `.zip` for offline installs and Windows.
+
+`install.sh` is a template rendered per request. It embeds the origin the
+visitor actually reached — `Host`, corrected by `X-Forwarded-Proto` and
+`X-Forwarded-Host` when a reverse proxy is in front — so
+`curl -fsSL https://any-domain/install.sh | sh` works on any deployment. The
+landing page uses the same trick with a `__FAS_ORIGIN__` placeholder in the
+HTML, substituted by the server (or by `--public URL` during `--build`).
+Packed files get a fixed `mtime` (`SOURCE_DATE_EPOCH`), which keeps builds
+reproducible and stays inside the zip format's 1980 lower bound.
+
+Playground executions
 set `VM.step_budget` and a `SIGALRM` timer, so a program with an infinite loop
 returns `R0031` instead of occupying the server; `fas run` leaves both unset.
 
 `fas web --build DIR` writes the same pages as a static site for hosting, with
-the archive in `DIR/download/`. The playground's API endpoints are absent there,
-which is why the page degrades to the editor plus a "download" prompt.
+both archives in `DIR/download/` and `install.sh` beside them. The playground's
+API endpoints are absent there, which is why the page degrades to the editor
+plus a "download" prompt. Pass `--public https://your.domain` (or set
+`FAS_PUBLIC_URL`) so the exported one-liner names a reachable host.
 
 ## Testing strategy
 

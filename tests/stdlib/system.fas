@@ -134,10 +134,15 @@ function web_markdown(text: String) -> String {
     return __web_markdown(text)
 }
 
+function web_install_script(base: String) -> String {
+    return __web_install_script(base)
+}
+
 extern "fas_web_archive" function __web_archive() -> Int
 extern "fas_web_archive_members" function __web_archive_members() -> [String]
 extern "fas_web_run" function __web_run(source: String) -> Map < String, Any >
 extern "fas_web_markdown" function __web_markdown(text: String) -> String
+extern "fas_web_install_script" function __web_install_script(base: String) -> String
 
 function test_web_archive_contents() {
     // The download is built in memory; check it is a valid zip of the toolchain.
@@ -190,4 +195,19 @@ function test_web_markdown_renders() {
     assert html.contains("<code>code</code>")
     assert html.contains("<strong>bold</strong>")
     assert html.contains("print(1)")
+}
+
+function test_web_install_script_uses_request_host() {
+    // The one-liner must name the host the visitor reached, not localhost.
+    let script = web_install_script("https://fas.plus")
+    assert script.contains("https://fas.plus/install.sh")
+    assert script.contains("/download/fasplus-0.3.0.tar.gz")
+    assert script.contains("#!/bin/sh")
+    assert!script.contains("127.0.0.1")
+}
+
+function test_web_install_script_strips_trailing_slash() {
+    let script = web_install_script("http://localhost:9000/")
+    assert script.contains("http://localhost:9000/install.sh")
+    assert!script.contains("9000//")
 }

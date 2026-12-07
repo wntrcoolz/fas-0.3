@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
 import signal
 import sys
 import threading
+import tarfile
 import time
 import zipfile
 from pathlib import Path
@@ -32,6 +34,10 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB_ROOT = ROOT / "web"
 VERSION = "0.3.0"
 ARCHIVE_NAME = f"fasplus-{VERSION}.zip"
+TARBALL_NAME = f"fasplus-{VERSION}.tar.gz"
+PACKAGE_DIR = f"fasplus-{VERSION}"
+#: Fixed timestamp for packed files: reproducible output, and zip cannot store 1970.
+SOURCE_DATE_EPOCH = 946684800
 
 #: Instructions a playground program may execute before it is stopped.
 STEP_BUDGET = 800_000
@@ -52,6 +58,8 @@ MIME = {
     ".fas": "text/plain; charset=utf-8",
     ".zip": "application/zip",
     ".sh": "text/plain; charset=utf-8",
+    ".tar.gz": "application/gzip",
+    ".txt": "text/plain; charset=utf-8",
 }
 
 
@@ -78,66 +86,144 @@ def _archive_members() -> list[Path]:
     return members
 
 
+def _install_notes(base: str) -> str:
+    """INSTALL.md written inside both archives."""
+    prefix = f"{base}/" if base else ""
+    return (
+        "# Installing FAS+\n\n"
+        "Requirements: Python 3.11 or newer, and `tar` (already on macOS and Linux).\n\n"
+        "## One line, from a terminal\n\n"
+        "```bash\n"
+        f"curl -fsSL {prefix}install.sh | sh\n"
+        "```\n\n"
+        "That installs the toolchain to `~/.fasplus`, links `fas` into\n"
+        "`~/.local/bin`, and prints the one `export PATH=...` line to add if the\n"
+        "`fas` command is not found. VS Code's integrated terminal works fine.\n\n"
+        "## From this directory\n\n"
+        "```bash\n"
+        "./bin/fas version\n"
+        "./bin/fas run examples/hello.fas\n"
+        "./bin/fas test tests/\n"
+        "```\n\n"
+        "## Your first project\n\n"
+        "```bash\n"
+        "fas new myproject\n"
+        "cd myproject\n"
+        "fas run src/main.fas\n"
+        "```\n\n"
+        "Start the website and playground with `fas web`.\n"
+    )
+
+
 def build_archive() -> bytes:
     """Zips the toolchain in memory so downloads never touch the disk."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in _archive_members():
-            archive.write(path, f"fasplus-{VERSION}/{path.relative_to(ROOT).as_posix()}")
-        archive.writestr(
-            f"fasplus-{VERSION}/INSTALL.md",
-            (
-                "# Installing FAS+\n\n"
-                "Requirements: Python 3.11 or newer. Nothing else.\n\n"
-                "```bash\n"
-                f"unzip {ARCHIVE_NAME}\n"
-                f"cd fasplus-{VERSION}\n"
-                "./bin/fas version\n"
-                "./bin/fas run examples/hello.fas\n"
-                "```\n\n"
-                "Put it on your PATH so `fas` works from any directory:\n\n"
-                "```bash\n"
-                f'echo "export PATH=\\"$PWD/bin:$PATH\\"" >> ~/.bashrc\n'
-                "```\n\n"
-                "Then, in any terminal — VS Code's integrated terminal included:\n\n"
-                "```bash\n"
-                "fas new myproject\n"
-                "cd myproject\n"
-                "fas run src/main.fas\n"
-                "```\n\n"
-                "Start the website and playground with `fas web`.\n"
-            ),
-        )
+            archive.write(path, f"{PACKAGE_DIR}/{path.relative_to(ROOT).as_posix()}")
+        archive.writestr(f"{PACKAGE_DIR}/INSTALL.md", _install_notes(""))
     return buffer.getvalue()
 
 
-INSTALL_SCRIPT = """#!/usr/bin/env sh
-# Install FAS+ {version} into ~/.fasplus and put `fas` on your PATH.
+def build_tarball(base_url: str = "") -> bytes:
+    """Packs the toolchain as a .tar.gz that `install.sh` unpacks.
+
+    A tarball (rather than a zip) means the installer needs nothing but `tar`,
+    which every macOS and Linux box already has. File modes are preserved, so
+    ``bin/fas`` arrives executable.
+    """
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+        for path in _archive_members():
+            info = archive.gettarinfo(str(path), arcname=f"{PACKAGE_DIR}/{path.relative_to(ROOT).as_posix()}")
+            info.uid = info.gid = 0
+            info.uname = info.gname = "root"
+            info.mtime = SOURCE_DATE_EPOCH
+            with path.open("rb") as handle:
+                archive.addfile(info, handle)
+        notes = _install_notes(base_url).encode("utf-8")
+        info = tarfile.TarInfo(f"{PACKAGE_DIR}/INSTALL.md")
+        info.size = len(notes)
+        info.mode = 0o644
+        info.mtime = SOURCE_DATE_EPOCH
+        archive.addfile(info, io.BytesIO(notes))
+    return buffer.getvalue()
+
+
+INSTALL_SCRIPT = r"""#!/bin/sh
+# FAS+ __VERSION__ installer.
+#
+#   curl -fsSL __BASE__/install.sh | sh
+#
+# Installs the toolchain into ~/.fasplus, links `fas` into ~/.local/bin,
+# and prints the PATH line to add if `fas` is not found. Re-running upgrades.
 set -eu
 
-DEST="${{HOME}}/.fasplus"
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+BASE="${FAS_BASE:-__BASE__}"
+DEST="${FAS_HOME:-$HOME/.fasplus}"
+BIN_DIR="$HOME/.local/bin"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/fasplus.XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
-echo "Downloading FAS+ {version}..."
+say() { printf '%s\n' "$*"; }
+fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+command -v python3 >/dev/null 2>&1 || fail "python3 is required (3.11 or newer). Install Python, then run this again."
+if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)'; then
+    fail "FAS+ needs Python 3.11 or newer; this is $(python3 -V 2>&1)."
+fi
+command -v tar >/dev/null 2>&1 || fail "tar is required to unpack FAS+."
+
+say "FAS+ __VERSION__  ·  installing into $DEST"
+
+URL="$BASE/download/__TARBALL__"
 if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "{base}/download/{archive}" -o "$TMP/fasplus.zip"
+    curl -fsSL "$URL" -o "$TMP/fasplus.tar.gz" || fail "could not download $URL"
+elif command -v wget >/dev/null 2>&1; then
+    wget -q "$URL" -O "$TMP/fasplus.tar.gz" || fail "could not download $URL"
 else
-    wget -q "{base}/download/{archive}" -O "$TMP/fasplus.zip"
+    fail "need curl or wget to download FAS+"
 fi
 
-unzip -q "$TMP/fasplus.zip" -d "$TMP"
-rm -rf "$DEST"
-mv "$TMP/fasplus-{version}" "$DEST"
-chmod +x "$DEST/bin/fas"
+tar -xzf "$TMP/fasplus.tar.gz" -C "$TMP" || fail "the download was not a valid archive"
+test -f "$TMP/__PACKAGE__/bin/fas" || fail "the archive did not contain bin/fas"
 
-echo "Installed to $DEST"
-echo
-echo "Add this to your shell profile (~/.bashrc or ~/.zshrc):"
-echo "  export PATH=\\"$DEST/bin:$PATH\\""
-echo
-echo "Then run: fas version"
+rm -rf "$DEST"
+mv "$TMP/__PACKAGE__" "$DEST"
+chmod +x "$DEST/bin/fas"
+mkdir -p "$BIN_DIR"
+ln -sf "$DEST/bin/fas" "$BIN_DIR/fas"
+
+say ""
+say "Installed FAS+ to $DEST"
+say "Linked   $BIN_DIR/fas"
+if command -v fas >/dev/null 2>&1; then
+    say ""
+    say "Try it:"
+    say "  fas version"
+    say "  fas new hello && cd hello && fas run src/main.fas"
+else
+    say ""
+    say "Add FAS+ to your PATH (once), then open a new terminal:"
+    say "  echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> ~/.profile"
+    say ""
+    say "Or run it directly right now:"
+    say "  $BIN_DIR/fas version"
+fi
+say ""
+say "Docs: $BASE/docs/tour   ·   Playground: $BASE/#playground"
 """
+
+
+def install_script(base: str) -> str:
+    """Renders install.sh with absolute URLs for the host it was requested from."""
+    base = base.rstrip("/")
+    return (
+        INSTALL_SCRIPT.replace("__VERSION__", VERSION)
+        .replace("__BASE__", base)
+        .replace("__PACKAGE__", PACKAGE_DIR)
+        .replace("__TARBALL__", TARBALL_NAME)
+    )
 
 
 # --------------------------------------------------------------------------
@@ -173,11 +259,15 @@ def render_markdown(text: str) -> str:
 
     The repository's documentation is the source of truth, so the website
     renders those same files instead of keeping a second copy of the prose.
+    Supports headings, paragraphs, fenced code, lists (with hanging
+    continuation lines), blockquotes, rules and pipe tables.
     """
     lines = text.splitlines()
     html: list[str] = []
     paragraph: list[str] = []
     list_kind: str | None = None
+    blockquote: list[str] = []
+    table: list[list[str]] = []
     in_code = False
     code: list[str] = []
     language = ""
@@ -193,8 +283,38 @@ def render_markdown(text: str) -> str:
             html.append(f"</{list_kind}>")
             list_kind = None
 
+    def close_blockquote() -> None:
+        if blockquote:
+            body = "<br>".join(_inline(part) for part in blockquote)
+            html.append(f"<blockquote><p>{body}</p></blockquote>")
+            blockquote.clear()
+
+    def close_table() -> None:
+        if not table:
+            return
+
+        def cells(tag: str, row: list[str]) -> str:
+            return "".join(f"<{tag}>{_inline(cell)}</{tag}>" for cell in row)
+
+        header, *body = table
+        html.append("<table><thead><tr>" + cells("th", header) + "</tr></thead><tbody>")
+        for row in body:
+            html.append("<tr>" + cells("td", row) + "</tr>")
+        html.append("</tbody></table>")
+        table.clear()
+
+    def flush_block() -> None:
+        close_table()
+        flush_paragraph()
+        close_blockquote()
+        close_list()
+
+    def cells_of(line: str) -> list[str]:
+        return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
     for line in lines:
         stripped = line.strip()
+
         if in_code:
             if stripped.startswith("```"):
                 label = f' data-lang="{_escape(language)}"' if language else ""
@@ -206,30 +326,53 @@ def render_markdown(text: str) -> str:
             else:
                 code.append(line)
             continue
+
         if stripped.startswith("```"):
-            flush_paragraph()
-            close_list()
+            flush_block()
             in_code = True
             language = stripped[3:].strip()
             continue
+
         if not stripped:
-            flush_paragraph()
-            close_list()
+            flush_block()
             continue
+
         heading = re.match(r"^(#{1,6})\s+(.*)$", stripped)
         if heading:
-            flush_paragraph()
-            close_list()
+            flush_block()
             level = len(heading.group(1))
             anchor = re.sub(r"[^a-z0-9]+", "-", heading.group(2).lower()).strip("-")
-            html.append(
-                f'<h{level} id="{anchor}">{_inline(heading.group(2))}</h{level}>'
-            )
+            html.append(f'<h{level} id="{anchor}">{_inline(heading.group(2))}</h{level}>')
             continue
-        bullet = re.match(r"^[-*]\s+(.*)$", stripped)
-        ordered = re.match(r"^\d+\.\s+(.*)$", stripped)
+
+        if stripped.startswith("|") and stripped.endswith("|"):
+            flush_paragraph()
+            close_blockquote()
+            close_list()
+            row = cells_of(stripped)
+            if all(re.fullmatch(r":?-{2,}:?", cell) for cell in row if cell):
+                continue  # the | --- | separator row
+            table.append(row)
+            continue
+
+        if stripped.startswith(">"):
+            flush_paragraph()
+            close_table()
+            close_list()
+            blockquote.append(stripped[1:].strip())
+            continue
+
+        if stripped.startswith("---") or stripped.startswith("***"):
+            flush_block()
+            html.append("<hr>")
+            continue
+
+        bullet = re.match(r"^[-*+]\s+(.*)$", stripped)
+        ordered = re.match(r"^\d+[.)]\s+(.*)$", stripped)
         if bullet or ordered:
             flush_paragraph()
+            close_table()
+            close_blockquote()
             wanted = "ul" if bullet else "ol"
             if list_kind != wanted:
                 close_list()
@@ -237,27 +380,21 @@ def render_markdown(text: str) -> str:
                 list_kind = wanted
             html.append(f"<li>{_inline((bullet or ordered).group(1))}</li>")
             continue
-        if stripped.startswith(">"):
-            flush_paragraph()
-            close_list()
-            html.append(f"<blockquote>{_inline(stripped[1:].strip())}</blockquote>")
+
+        # Hanging continuation of the item or quote we were just in.
+        if list_kind is not None and html and html[-1].startswith("<li>"):
+            html[-1] = html[-1][: -len("</li>")] + " " + _inline(stripped) + "</li>"
             continue
-        if stripped.startswith("---"):
-            flush_paragraph()
-            close_list()
-            html.append("<hr>")
+        if blockquote and not paragraph:
+            blockquote.append(stripped)
             continue
-        if stripped.startswith("|") and stripped.endswith("|"):
-            flush_paragraph()
-            close_list()
-            html.append(f'<p class="table-row">{_inline(stripped)}</p>')
-            continue
+
+        close_table()
         paragraph.append(stripped)
 
     if in_code:
         html.append("<pre><code>" + _escape("\n".join(code)) + "</code></pre>")
-    flush_paragraph()
-    close_list()
+    flush_block()
     return "\n".join(html)
 
 
@@ -333,7 +470,7 @@ def run_format(source: str) -> dict:
 # --------------------------------------------------------------------------
 # HTTP server
 # --------------------------------------------------------------------------
-def _make_handler(archive: bytes, docs: dict[str, str]):
+def _make_handler(archive: bytes, tarball: bytes, docs: dict[str, str], origin: str = ""):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     class Handler(BaseHTTPRequestHandler):
@@ -367,6 +504,17 @@ def _make_handler(archive: bytes, docs: dict[str, str]):
                 raise ValueError("request body is too large")
             return self.rfile.read(length) if length else b""
 
+        def _base_url(self) -> str:
+            """Absolute origin for this request, honouring a reverse proxy."""
+            proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip()
+            host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "").split(",")[0].strip()
+            if not proto:
+                proto = "https" if self.headers.get("X-Forwarded-Ssl") == "on" else "http"
+            if not host:
+                port = self.server.server_address[1]
+                return origin or f"http://localhost:{port}"
+            return f"{proto}://{host}"
+
         def log_message(self, format, *args):  # noqa: A002 - stdlib signature
             sys.stderr.write("[web] " + (format % args) + "\n")
 
@@ -377,9 +525,16 @@ def _make_handler(archive: bytes, docs: dict[str, str]):
         def do_GET(self):
             path = self.path.split("?", 1)[0]
             if path in ("/", "/index.html"):
-                return self._static("index.html")
+                return self._page("index.html")
             if path == "/api/examples":
                 return self._json({"ok": True, "examples": _examples()})
+            if path == f"/download/{TARBALL_NAME}":
+                return self._send(
+                    200,
+                    tarball,
+                    MIME[".tar.gz"],
+                    {"Content-Disposition": f'attachment; filename="{TARBALL_NAME}"'},
+                )
             if path == f"/download/{ARCHIVE_NAME}":
                 return self._send(
                     200,
@@ -388,8 +543,7 @@ def _make_handler(archive: bytes, docs: dict[str, str]):
                     {"Content-Disposition": f'attachment; filename="{ARCHIVE_NAME}"'},
                 )
             if path == "/install.sh":
-                base = f"http://{self.headers.get('Host', 'localhost:8000')}"
-                script = INSTALL_SCRIPT.format(version=VERSION, base=base, archive=ARCHIVE_NAME)
+                script = install_script(self._base_url())
                 return self._send(200, script.encode("utf-8"), MIME[".sh"])
             if path.startswith("/docs/"):
                 return self._doc(path[len("/docs/") :])
@@ -421,6 +575,19 @@ def _make_handler(archive: bytes, docs: dict[str, str]):
             return self._error(404, f"no such endpoint: {path}")
 
         # -- file serving --------------------------------------------
+        def _page(self, relative: str) -> None:
+            """Serves an HTML file with the request's own origin substituted in.
+
+            The install one-liner has to name the host the visitor actually
+            reached — `localhost` when served locally, the real domain behind
+            a reverse proxy. `__FAS_ORIGIN__` is the placeholder for that.
+            """
+            path = (WEB_ROOT / relative).resolve()
+            if not path.is_file():
+                return self._error(404, "not found")
+            body = path.read_text(encoding="utf-8").replace("__FAS_ORIGIN__", self._base_url())
+            return self._send(200, body.encode("utf-8"), MIME[".html"])
+
         def _static(self, relative: str) -> None:
             candidate = (WEB_ROOT / relative).resolve()
             if not str(candidate).startswith(str(WEB_ROOT.resolve())):
@@ -434,14 +601,8 @@ def _make_handler(archive: bytes, docs: dict[str, str]):
             if name is None:
                 return self._error(404, "no such document")
             text = (ROOT / name).read_text(encoding="utf-8")
-            body = (
-                "<!doctype html><meta charset='utf-8'>"
-                "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                "<title>FAS+ — " + relative + "</title>"
-                "<link rel='stylesheet' href='/style.css'>"
-                "<article class='doc'>" + render_markdown(text) + "</article>"
-                "<p class='back'><a href='/'>&larr; back to the site</a></p>"
-            )
+            title = DOC_TITLES.get(relative, relative)
+            body = _doc_shell(relative, title, render_markdown(text), self._base_url())
             self._send(200, body.encode("utf-8"), MIME[".html"])
 
         def _example_file(self, relative: str) -> None:
@@ -453,6 +614,47 @@ def _make_handler(archive: bytes, docs: dict[str, str]):
             self._send(200, candidate.read_bytes(), "text/plain; charset=utf-8")
 
     return Handler, ThreadingHTTPServer
+
+
+DOC_TITLES = {
+    "language": "Language specification",
+    "architecture": "Architecture",
+    "stdlib": "Standard library",
+    "tour": "Twenty-minute tour",
+    "readme": "README",
+}
+
+
+def _doc_shell(slug: str, title: str, body: str, origin: str) -> str:
+    """Wraps rendered Markdown in the site chrome, so docs feel like part of it."""
+    links = "".join(
+        f'<a href="/docs/{key}">{label}</a>' for key, label in DOC_TITLES.items()
+    )
+    return (
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        f"<title>FAS+ — {title}</title>"
+        f"<meta name='description' content='FAS+ documentation: {title}.'>"
+        "<link rel='stylesheet' href='/style.css'>"
+        "<link rel='icon' href='/mark.svg' type='image/svg+xml'></head><body>"
+        "<div class='backdrop' aria-hidden='true'><div class='backdrop-glow'></div></div>"
+        "<header class='topbar'><div class='topbar-inner'>"
+        "<a class='brand' href='/'><img src='/mark.svg' alt='' class='brand-mark' width='46' height='32'>"
+        "<span class='brand-name'>FAS<span class='brand-plus'>+</span></span></a>"
+        f"<nav class='nav' aria-label='Documentation'>{links}</nav>"
+        "<div class='topbar-actions'>"
+        f"<a class='button small' href='/'>&larr; Site</a>"
+        f"<a class='button primary small' href='{origin}/#install'>Install</a>"
+        "</div></div></header>"
+        f"<main><article class='doc'>{body}</article></main>"
+        "<footer class='footer'><div class='shell'><div class='footer-bottom'>"
+        f"<span>FAS+ {VERSION} · docs generated from the repository</span>"
+        "<span class='footer-note'><a href='/'>fasplus</a> · "
+        "<a href='/docs/tour'>tour</a> · "
+        "<a href='/docs/language'>spec</a> · "
+        "<a href='/docs/stdlib'>stdlib</a></span>"
+        "</div></div></footer></body></html>"
+    )
 
 
 DOCS = {
@@ -478,19 +680,31 @@ def _examples() -> list[dict]:
     return entries
 
 
-def serve(host: str = "0.0.0.0", port: int = 8000) -> int:
+def _detect_origin(host: str, port: int) -> str:
+    """Best guess at the URL a visitor used, before any request arrives."""
+    if os.environ.get("FAS_PUBLIC_URL"):
+        return os.environ["FAS_PUBLIC_URL"].rstrip("/")
+    if host in ("0.0.0.0", "::", ""):
+        return f"http://localhost:{port}"
+    shown = "localhost" if host in ("127.0.0.1", "::1") else host
+    return f"http://{shown}:{port}"
+
+
+def serve(host: str = "0.0.0.0", port: int = 8000, public_url: str = "") -> int:
     archive = build_archive()
-    Handler, server_class = _make_handler(archive, DOCS)
+    tarball = build_tarball()
+    origin = (public_url or _detect_origin(host, port)).rstrip("/")
+    Handler, server_class = _make_handler(archive, tarball, DOCS, origin)
     try:
         server = server_class((host, port), Handler)
     except OSError as exc:
         print(f"fas: cannot listen on {host}:{port}: {exc}", file=sys.stderr)
         return 1
-    size = len(archive) / 1024
     print(f"FAS+ {VERSION} web — serving on http://{host}:{port}")
     print(f"  landing page  http://localhost:{port}/")
     print(f"  playground    http://localhost:{port}/#playground")
-    print(f"  download      http://localhost:{port}/download/{ARCHIVE_NAME} ({size:.0f} KiB)")
+    print(f"  install       curl -fsSL http://localhost:{port}/install.sh | sh")
+    print(f"  download      http://localhost:{port}/download/{TARBALL_NAME} ({len(tarball) / 1024:.0f} KiB)")
     print("  press Ctrl+C to stop")
     try:
         server.serve_forever()
@@ -501,26 +715,30 @@ def serve(host: str = "0.0.0.0", port: int = 8000) -> int:
     return 0
 
 
-def build_site(output: Path) -> int:
-    """Writes a static copy of the site (no playground execution) to `output`."""
+def build_site(output: Path, public_url: str = "") -> int:
+    """Writes a static copy of the site (no playground execution) to `output`.
+
+    `public_url` is baked into the install one-liner; without it the site falls
+    back to `FAS_PUBLIC_URL`, and then to a localhost URL so the export still
+    works as a local preview.
+    """
+    origin = (public_url or os.environ.get("FAS_PUBLIC_URL", "")).rstrip("/")
     if output.exists():
         shutil.rmtree(output)
     shutil.copytree(WEB_ROOT, output)
+    for page in output.glob("*.html"):
+        text = page.read_text(encoding="utf-8")
+        if "__FAS_ORIGIN__" in text:
+            page.write_text(text.replace("__FAS_ORIGIN__", origin or "http://localhost:8000"), encoding="utf-8")
     (output / "download").mkdir(exist_ok=True)
     (output / "download" / ARCHIVE_NAME).write_bytes(build_archive())
-    (output / "install.sh").write_text(
-        INSTALL_SCRIPT.format(version=VERSION, base="", archive=ARCHIVE_NAME),
-        encoding="utf-8",
-    )
+    (output / "download" / TARBALL_NAME).write_bytes(build_tarball())
+    (output / "install.sh").write_text(install_script(origin), encoding="utf-8")
     for slug, name in DOCS.items():
         text = (ROOT / name).read_text(encoding="utf-8")
-        page = (
-            "<!doctype html><meta charset='utf-8'>"
-            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-            f"<title>FAS+ — {slug}</title><link rel='stylesheet' href='/style.css'>"
-            "<article class='doc'>" + render_markdown(text) + "</article>"
-            "<p class='back'><a href='/'>&larr; back to the site</a></p>"
-        )
+        page = _doc_shell(slug, DOC_TITLES.get(slug, slug), render_markdown(text), origin or "http://localhost:8000")
         (output / f"{slug}.html").write_text(page, encoding="utf-8")
     print(f"wrote {output} (open {output / 'index.html'})")
+    if not origin:
+        print("note: install one-liner points at http://localhost:8000 — pass `--public https://your.domain` for a real deployment")
     return 0

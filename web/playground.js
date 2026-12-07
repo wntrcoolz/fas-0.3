@@ -1,22 +1,26 @@
 /* FAS+ playground.
  *
- * A textarea for input, a <pre> underneath for the coloured text, and the
- * server's /api/run for execution. No build step, no dependencies.
+ * A textarea on top of a <pre> for the coloured text, and /api/run on the
+ * server for execution. No build step, no dependencies — matching the rest of
+ * the site.
  */
 (() => {
   "use strict";
 
-  const editor = document.getElementById("editor");
-  const highlight = document.getElementById("highlight");
-  const gutter = document.getElementById("gutter");
-  const stdoutEl = document.getElementById("stdout");
-  const stderrEl = document.getElementById("stderr");
-  const statusEl = document.getElementById("status");
-  const timingEl = document.getElementById("timing");
-  const exampleSelect = document.getElementById("examples");
-  const runButton = document.getElementById("run");
-  const formatButton = document.getElementById("format");
-  const resetButton = document.getElementById("reset");
+  const $ = (id) => document.getElementById(id);
+  const editor = $("editor");
+  const highlight = $("highlight");
+  const gutter = $("gutter");
+  const stdoutEl = $("stdout");
+  const stderrEl = $("stderr");
+  const statusEl = $("status");
+  const timingEl = $("timing");
+  const exampleSelect = $("examples");
+  const runButton = $("run");
+  const formatButton = $("format");
+  const resetButton = $("reset");
+
+  if (!editor) return;
 
   const INITIAL = editor.value;
   let busy = false;
@@ -49,7 +53,7 @@
     while (i < line.length) {
       const rest = line.slice(i);
 
-      // Comments run to the end of the line.
+      /* Comments run to the end of the line. */
       if (rest.startsWith("//")) {
         out += span("tok-com", rest);
         break;
@@ -57,7 +61,7 @@
 
       const ch = line[i];
 
-      // Strings.
+      /* Strings. */
       if (ch === '"' || ch === "'") {
         let j = i + 1;
         while (j < line.length) {
@@ -70,7 +74,7 @@
         continue;
       }
 
-      // Numbers.
+      /* Numbers. */
       const number = /^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)/.exec(rest);
       if (number) {
         out += span("tok-num", number[0]);
@@ -78,7 +82,7 @@
         continue;
       }
 
-      // Identifiers and keywords.
+      /* Identifiers and keywords. */
       const word = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest);
       if (word) {
         const text = word[0];
@@ -96,7 +100,7 @@
         continue;
       }
 
-      // Operators and punctuation.
+      /* Operators and punctuation. */
       const op = /^(?:=>|->|\.\.=|\.\.|==|!=|<=|>=|&&|\|\||\+=|-=|\*=|\/=|%=|<<|>>|::)/.exec(rest);
       if (op) {
         out += span("tok-op", op[0]);
@@ -131,13 +135,11 @@
   editor.addEventListener("scroll", syncScroll);
 
   editor.addEventListener("keydown", (event) => {
-    // Ctrl/Cmd+Enter runs.
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       run();
       return;
     }
-    // Tab inserts four spaces instead of moving focus.
     if (event.key === "Tab") {
       event.preventDefault();
       const start = editor.selectionStart;
@@ -294,6 +296,7 @@
       showPane("stdout");
       stdoutEl.textContent = "";
       stderrEl.textContent = "";
+      timingEl.textContent = "";
     } catch (error) {
       setStatus("could not load example", "err");
     }
