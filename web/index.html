@@ -24,6 +24,7 @@
       <a href="#playground">Playground</a>
       <a href="#language">Language</a>
       <a href="#guides">Docs</a>
+      <a href="#install">Download</a>
     </nav>
 
     <div class="topbar-actions">
@@ -44,7 +45,7 @@
         <span class="dot"></span>
         FAS+ 0.3.0 released
         <span class="eyebrow-sep"></span>
-        <span class="eyebrow-muted">103 tests · 12 stdlib modules</span>
+        <span class="eyebrow-muted">106 tests · 13 stdlib modules</span>
         <span class="eyebrow-arrow">→</span>
       </a>
 
@@ -114,8 +115,8 @@
   <!-- ------------------------------------------------------------------ -->
   <section class="metrics">
     <div class="shell metrics-inner">
-      <div class="metric"><span class="metric-value">103</span><span class="metric-label">tests, green</span></div>
-      <div class="metric"><span class="metric-value">12</span><span class="metric-label">stdlib modules</span></div>
+      <div class="metric"><span class="metric-value">106</span><span class="metric-label">tests, green</span></div>
+      <div class="metric"><span class="metric-value">13</span><span class="metric-label">stdlib modules</span></div>
       <div class="metric"><span class="metric-value">0</span><span class="metric-label">dependencies</span></div>
       <div class="metric"><span class="metric-value">5</span><span class="metric-label">compiler stages</span></div>
       <div class="metric"><span class="metric-value">&lt;1s</span><span class="metric-label">cold start</span></div>
@@ -220,7 +221,7 @@
   </section>
 
   <!-- ------------------------------------------------------------------ -->
-  <!-- Install steps                                                       -->
+  <!-- Install                                                             -->
   <!-- ------------------------------------------------------------------ -->
   <section class="section section-alt" id="install">
     <div class="shell">
@@ -228,16 +229,102 @@
         <span class="kicker">Install</span>
         <h2 class="display-sm">One command. Three seconds. Done.</h2>
         <p class="section-lede">
-          FAS+ is a single tarball with a Python entry point. The installer unpacks it,
-          links the <code>fas</code> command and gets out of your way.
+          FAS+ ships as a single archive with a Python entry point. The installer
+          verifies its checksum, unpacks it, links the <code>fas</code> command and
+          gets out of your way. No package manager, no virtualenv, no build step.
         </p>
+      </div>
+
+      <div class="install-panel">
+        <div class="os-tabs" role="tablist" aria-label="Install method">
+          <button class="os-tab active" role="tab" data-os="unix" aria-selected="true">macOS &amp; Linux</button>
+          <button class="os-tab" role="tab" data-os="windows" aria-selected="false">Windows</button>
+          <button class="os-tab" role="tab" data-os="offline" aria-selected="false">Offline / manual</button>
+          <span class="os-note">Python 3.11+ required</span>
+        </div>
+
+        <div class="os-pane active" data-pane="unix">
+          <div class="install-body">
+            <span class="prompt">$</span>
+            <code class="install-code"><span class="t-cmd">curl</span> -fsSL __FAS_ORIGIN__/install.sh <span class="t-pipe">|</span> <span class="t-cmd">sh</span></code>
+            <button class="copy" data-copy="curl -fsSL __FAS_ORIGIN__/install.sh | sh">copy</button>
+          </div>
+          <p class="os-detail">
+            Works in bash, zsh, fish (via <code>sh</code>), and the integrated terminal
+            in VS Code, Cursor and Zed. Installs to <code>~/.fasplus</code>, links
+            <code>~/.local/bin/fas</code>, prints the PATH line if it is missing.
+          </p>
+        </div>
+
+        <div class="os-pane" data-pane="windows">
+          <div class="install-body">
+            <span class="prompt">PS&gt;</span>
+            <code class="install-code"><span class="t-cmd">irm</span> __FAS_ORIGIN__/install.ps1 <span class="t-pipe">|</span> <span class="t-cmd">iex</span></code>
+            <button class="copy" data-copy="irm __FAS_ORIGIN__/install.ps1 | iex">copy</button>
+          </div>
+          <p class="os-detail">
+            PowerShell 5.1 or 7. Unpacks to <code>%USERPROFILE%\.fasplus</code> and adds a
+            <code>fas.cmd</code> shim to your user PATH. In Git Bash or WSL, use the
+            macOS &amp; Linux command instead.
+          </p>
+        </div>
+
+        <div class="os-pane" data-pane="offline">
+          <div class="install-body">
+            <span class="prompt">$</span>
+            <code class="install-code"><span class="t-cmd">tar</span> -xzf __FAS_TARBALL__ <span class="t-pipe">&amp;&amp;</span> <span class="t-cmd">cd</span> fasplus-0.3.0</code>
+            <button class="copy" data-copy="tar -xzf __FAS_TARBALL__ && cd fasplus-0.3.0 && ./bin/fas version">copy</button>
+          </div>
+          <p class="os-detail">
+            Every release is also a plain archive. Download it below, unpack it
+            anywhere, and run <code>./bin/fas</code> directly — no installation at all.
+          </p>
+        </div>
+      </div>
+
+      <div class="downloads">
+        <div class="downloads-head">
+          <h3>FAS+ 0.3.0</h3>
+          <span class="downloads-meta">Released 7 December 2026 · Python 3.11+ · <a href="/install.json">install.json</a></span>
+        </div>
+        <table class="downloads-table">
+          <thead>
+            <tr><th>File</th><th>Format</th><th>Size</th><th>Checksum</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="/download/fasplus-0.3.0.tar.gz" download>fasplus-0.3.0.tar.gz</a></td>
+              <td>gzip tarball — what <code>install.sh</code> uses</td>
+              <td>~170 KiB</td>
+              <td><a href="/download/fasplus-0.3.0.tar.gz.sha256">sha256</a></td>
+            </tr>
+            <tr>
+              <td><a href="/download/fasplus-0.3.0.zip" download>fasplus-0.3.0.zip</a></td>
+              <td>zip — offline and Windows</td>
+              <td>~195 KiB</td>
+              <td><span class="muted-cell">same tree</span></td>
+            </tr>
+            <tr>
+              <td><a href="/install.sh" download>install.sh</a></td>
+              <td>POSIX shell installer, checksum verified</td>
+              <td>2 KiB</td>
+              <td><a href="/install.json">metadata</a></td>
+            </tr>
+            <tr>
+              <td><a href="/install.ps1" download>install.ps1</a></td>
+              <td>PowerShell installer, checksum verified</td>
+              <td>3 KiB</td>
+              <td><a href="/install.json">metadata</a></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <div class="steps">
         <div class="step">
           <span class="step-num">01</span>
           <h3>Install</h3>
-          <p>Run it in any terminal — bash, zsh, fish via <code>sh</code>, or the terminal inside VS Code, Cursor and Zed.</p>
+          <p>One command, checksum verified, no prompts.</p>
           <div class="snippet">
             <code>curl -fsSL __FAS_ORIGIN__/install.sh | sh</code>
             <button class="copy" data-copy="curl -fsSL __FAS_ORIGIN__/install.sh | sh">copy</button>
@@ -272,8 +359,15 @@
         </div>
 <pre class="terminal-body"><span class="t-prompt">$</span> <span class="t-cmd">curl</span> -fsSL __FAS_ORIGIN__/install.sh <span class="t-pipe">|</span> <span class="t-cmd">sh</span>
 <span class="t-out">FAS+ 0.3.0  ·  installing into /Users/you/.fasplus</span>
+<span class="t-out">checksum  ok (sha256 9f2c…c41d)</span>
 <span class="t-out">Installed FAS+ to /Users/you/.fasplus</span>
 <span class="t-out">Linked   /Users/you/.local/bin/fas</span>
+
+<span class="t-prompt">$</span> <span class="t-cmd">fas</span> doctor
+<span class="t-out">FAS+ 0.3.0</span>
+<span class="t-ok">  python        3.12.4 (macos-arm64)</span>
+<span class="t-ok">  fas on PATH   /Users/you/.local/bin/fas</span>
+<span class="t-out">  stdlib        13 modules (async, collections, core, crypto, …)</span>
 
 <span class="t-prompt">$</span> <span class="t-cmd">fas</span> new hello
 <span class="t-out">created project `hello`</span>
@@ -284,22 +378,22 @@
 <span class="t-prompt">$</span> <span class="t-cmd">fas</span> test
 <span class="t-ok">1 passed, 0 failed, 1 total</span></pre>
         <div class="terminal-foot">
-          <span>Prefer not to pipe a script? <a href="/install.sh" download>Read install.sh first</a>, or grab the <a href="/download/fasplus-0.3.0.tar.gz" download>tarball</a> / <a href="/download/fasplus-0.3.0.zip" download>zip</a>.</span>
+          <span>Prefer to read before piping? <a href="/install.sh" download>Open install.sh</a>, fetch the <a href="/download/fasplus-0.3.0.tar.gz">tarball</a>, or check the <a href="/install.json">release metadata</a>.</span>
         </div>
       </div>
 
       <div class="callouts">
         <div class="callout">
-          <h4>Requirements</h4>
-          <p>Python 3.11 or newer and <code>tar</code>. Both ship with macOS and virtually every Linux distribution. Nothing else is downloaded.</p>
-        </div>
-        <div class="callout">
           <h4>Where it lands</h4>
-          <p>The toolchain goes to <code>~/.fasplus</code>, a symlink goes to <code>~/.local/bin/fas</code>. Set <code>FAS_HOME</code> to move it, or <code>FAS_BASE</code> to mirror the download.</p>
+          <p>Toolchain in <code>~/.fasplus</code>, one symlink in <code>~/.local/bin</code>. Override with <code>FAS_HOME</code>, or mirror the download with <code>FAS_BASE</code>.</p>
         </div>
         <div class="callout">
           <h4>Upgrading</h4>
-          <p>Run the same command again. The installer replaces <code>~/.fasplus</code> atomically, so an interrupted download never leaves a half-install behind.</p>
+          <p><code>fas upgrade</code> re-runs the installer from the site you installed from. Every download is checksum-verified before it is unpacked.</p>
+        </div>
+        <div class="callout">
+          <h4>Uninstalling</h4>
+          <p>Remove <code>~/.fasplus</code> and the <code>fas</code> symlink. Nothing else was touched — no global packages, no registry entries.</p>
         </div>
       </div>
     </div>
@@ -375,7 +469,7 @@
 <span class="t-ok">ok</span>   stdlib::test_json_roundtrip
 <span class="t-ok">ok</span>   stdlib::test_async_parallel
 
-<span class="t-ok">103 passed</span><span class="t-dim">, 0 failed, 103 total · 1.2s</span></pre>
+<span class="t-ok">106 passed</span><span class="t-dim">, 0 failed, 106 total · 1.2s</span></pre>
         </div>
       </div>
     </div>
@@ -494,7 +588,7 @@ function main() {
         <a class="card link" href="/docs/stdlib">
           <span class="card-tag">Reference</span>
           <h3>Standard library</h3>
-          <p>All twelve modules with signatures, behaviour notes and examples.</p>
+          <p>All thirteen modules with signatures, behaviour notes and examples.</p>
           <span class="more">Browse the library <span aria-hidden="true">→</span></span>
         </a>
         <a class="card link" href="/docs/architecture">
@@ -588,6 +682,8 @@ function main() {
         <div class="footer-col">
           <h4>Project</h4>
           <a href="/install.sh" download>install.sh</a>
+          <a href="/install.ps1" download>install.ps1</a>
+          <a href="/install.json">Release metadata</a>
           <a href="/download/fasplus-0.3.0.zip" download>Source zip</a>
           <a href="/docs/readme">Contributing</a>
           <a href="/docs/architecture">Design notes</a>

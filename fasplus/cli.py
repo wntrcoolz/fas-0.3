@@ -49,6 +49,8 @@ Commands:
   web [--port N]      Serve the FAS+ website, downloads and playground
   web --build DIR     Write a static copy of the site (no live playground)
   web --public URL    Origin used in the install one-liner, e.g. https://fas.plus
+  upgrade             Re-run the installer to update FAS+ in place
+  doctor              Check the installation and report what is missing
   version             Show the FAS+ version
 
 Options:
@@ -244,6 +246,73 @@ def cmd_new(name: str) -> int:
     return 0
 
 
+def cmd_upgrade(base: str = "") -> int:
+    """Re-runs the site installer, which replaces ~/.fasplus in place."""
+    import os
+    import subprocess
+    import tempfile
+    import urllib.request
+
+    base = (base or os.environ.get("FAS_BASE") or "").rstrip("/")
+    if not base:
+        home = Path(os.environ.get("FAS_HOME", Path.home() / ".fasplus"))
+        marker = home / "install-source"
+        if marker.is_file():
+            base = marker.read_text(encoding="utf-8").strip().rstrip("/")
+    if not base:
+        return _fail(
+            "no install source recorded — pass the site URL, e.g. `fas upgrade https://fas.plus`"
+        )
+    url = f"{base}/install.sh"
+    print(f"upgrading FAS+ from {base}")
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            script = response.read()
+    except Exception as exc:  # noqa: BLE001 - report any network failure plainly
+        return _fail(f"could not fetch {url}: {exc}")
+    with tempfile.NamedTemporaryFile("wb", suffix=".sh", delete=False) as handle:
+        handle.write(script)
+        path = Path(handle.name)
+    try:
+        result = subprocess.run(["sh", str(path)], env={**os.environ, "FAS_BASE": base})
+    finally:
+        path.unlink(missing_ok=True)
+    return result.returncode
+
+
+def cmd_doctor() -> int:
+    """Prints a short health report for the installation."""
+    import os
+    import shutil
+    import sysconfig
+
+    ok = True
+    print(f"FAS+ {__version__}")
+    print(f"  python        {sys.version.split()[0]} ({sysconfig.get_platform()})")
+    if sys.version_info < (3, 11):
+        print("  ! python 3.11 or newer is required")
+        ok = False
+
+    home = Path(os.environ.get("FAS_HOME", Path.home() / ".fasplus"))
+    print(f"  install       {home} {'(found)' if home.exists() else '(not installed — running from a checkout)'}")
+
+    on_path = shutil.which("fas")
+    print(f"  fas on PATH   {on_path or 'not found — add ' + str(Path.home() / '.local/bin') + ' to PATH'}")
+
+    stdlib = Path(__file__).resolve().parent.parent / "stdlib"
+    modules = sorted(p.stem for p in stdlib.glob("std/*.fas")) if stdlib.exists() else []
+    listing = ", ".join(modules[:4]) + (", …" if len(modules) > 4 else "")
+    print(f"  stdlib        {len(modules)} modules ({listing})")
+
+    from . import web as web_module
+
+    bundle = web_module.install_bundle()
+    print(f"  packages      tarball {len(bundle['tarball']) / 1024:.0f} KiB, sha256 {bundle['sha256'][:16]}…")
+    print()
+    print("ok" if ok else "problems found")
+    return 0 if ok else 1
+
+
 def cmd_add(package: str) -> int:
     manifest = Path("fas.toml")
     if not manifest.exists():
@@ -353,6 +422,10 @@ def main(argv: list[str] | None = None) -> int:
             if not rest:
                 return _fail("`fas add` needs a package name")
             return cmd_add(rest[0])
+        if command == "upgrade":
+            return cmd_upgrade(rest[0] if rest else "")
+        if command == "doctor":
+            return cmd_doctor()
         print(f"fas: unknown command `{command}`\n", file=sys.stderr)
         print(USAGE, file=sys.stderr)
         return 2

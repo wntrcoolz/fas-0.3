@@ -109,6 +109,8 @@ entry = "src/main.fas"
 | `fas new NAME` | Scaffold a project. |
 | `fas add PKG[@VER]` | Record a dependency in `fas.toml`. |
 | `fas web [--port N] [--public URL]` | Serve the website: landing page, terminal installer, downloads and a browser playground. |
+| `fas doctor` | Report the Python version, install location, PATH and package checksum. |
+| `fas upgrade [URL]` | Re-run the installer to update FAS+ in place. |
 | `fas web --build DIR [--public URL]` | Write a static copy of the site for any static host. |
 
 Exit codes: `0` success, `1` compile/runtime/lint failure, `2` usage error.
@@ -249,7 +251,7 @@ fasplus/               the toolchain
   pipeline.py          compile_source / run_source / module resolution
   cli.py  format.py  lint.py  testing.py  docs.py  serialize.py
 stdlib/std/*.fas       the standard library, written in FAS+
-tests/                 the regression suite (105 tests, `fas test tests/`)
+tests/                 the regression suite (106 tests, `fas test tests/`)
 examples/              complete programs
 web/                   the website: landing page, logo, playground, stylesheet, script
 docs/                  specification, architecture, reference, tutorials, generated API
@@ -275,8 +277,21 @@ unpacks it into `~/.fasplus`, symlinks `~/.local/bin/fas`, and prints the PATH
 line to add if the command is not found. It needs `python3` (3.11+) and `tar` —
 both present on macOS and virtually every Linux box. Re-running it upgrades.
 
-Set `FAS_HOME` to install elsewhere and `FAS_BASE` to mirror the download. The
-tarball and the zip are both served for people who would rather inspect first.
+Windows uses the same site with a PowerShell installer:
+
+```powershell
+irm https://your-host/install.ps1 | iex
+```
+
+It unpacks to `%USERPROFILE%\.fasplus`, writes a `fas.cmd` shim and adds it to
+the user PATH.
+
+Both installers verify the archive's SHA-256 before unpacking; the digest is
+published at `/download/fasplus-0.3.0.tar.gz.sha256` and in `/install.json`,
+which also lists the version, sizes and both install commands. Set `FAS_HOME`
+to install elsewhere and `FAS_BASE` to mirror the download. The tarball and the
+zip are both served for people who would rather inspect first, and `fas doctor`
+reports what an installation actually got.
 
 ## The website and playground
 
@@ -324,7 +339,7 @@ no dependencies: HTML, one CSS file, one JavaScript file, two SVG logos and
 ok   basics::test_integer_arithmetic
 ok   basics::test_float_arithmetic
 ...
-105 passed, 0 failed, 105 total
+106 passed, 0 failed, 106 total
 ```
 
 A test is a top-level `function test_something()`; it passes when it returns
@@ -521,8 +536,8 @@ if code != 0:
 Version 0.3.0, language version 0.3.
 
 * Compiler, VM, CLI, formatter, linter, test runner and doc generator are
-  implemented and exercised by 105 tests.
-* The standard library has twelve modules.
+  implemented and exercised by 106 tests.
+* The standard library has thirteen modules.
 * Concurrency is real (OS threads), with `Task<T>`, `spawn`, `await` and
   `async function`.
 * Not implemented: a package registry (`fas add` records dependencies but does

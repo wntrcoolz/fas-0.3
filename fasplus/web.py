@@ -12,6 +12,7 @@ works. Bind it to ``0.0.0.0`` and it is reachable from other machines.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -84,6 +85,17 @@ def _archive_members() -> list[Path]:
         if path.is_file():
             members.append(path)
     return members
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def install_bundle(base_url: str = "") -> dict:
+    """Everything the install routes serve, built once and cached in memory."""
+    tarball = build_tarball(base_url)
+    archive = build_archive()
+    return {"tarball": tarball, "archive": archive, "sha256": _sha256(tarball)}
 
 
 def _install_notes(base: str) -> str:
@@ -185,6 +197,18 @@ else
     fail "need curl or wget to download FAS+"
 fi
 
+if command -v sha256sum >/dev/null 2>&1; then
+    HAVE="$(sha256sum "$TMP/fasplus.tar.gz" | cut -d' ' -f1)"
+elif command -v shasum >/dev/null 2>&1; then
+    HAVE="$(shasum -a 256 "$TMP/fasplus.tar.gz" | cut -d' ' -f1)"
+else
+    HAVE=""
+fi
+if [ -n "$HAVE" ]; then
+    [ "$HAVE" = "__SHA256__" ] || fail "checksum mismatch: expected __SHA256__, got $HAVE"
+    say "checksum  ok (sha256 $HAVE)"
+fi
+
 tar -xzf "$TMP/fasplus.tar.gz" -C "$TMP" || fail "the download was not a valid archive"
 test -f "$TMP/__PACKAGE__/bin/fas" || fail "the archive did not contain bin/fas"
 
@@ -210,12 +234,83 @@ else
     say "Or run it directly right now:"
     say "  $BIN_DIR/fas version"
 fi
+printf '%s\n' "$BASE" > "$DEST/install-source"
+
 say ""
 say "Docs: $BASE/docs/tour   ·   Playground: $BASE/#playground"
 """
 
 
-def install_script(base: str) -> str:
+INSTALL_PS1 = r"""# FAS+ __VERSION__ installer for Windows PowerShell.
+#
+#   irm __BASE__/install.ps1 | iex
+#
+# Unpacks the toolchain into $env:USERPROFILE\.fasplus and puts a `fas.cmd`
+# shim on the user PATH. Re-running upgrades. Requires Python 3.11+.
+$ErrorActionPreference = "Stop"
+$base = if ($env:FAS_BASE) { $env:FAS_BASE } else { "__BASE__" }
+$dest = if ($env:FAS_HOME) { $env:FAS_HOME } else { Join-Path $env:USERPROFILE ".fasplus" }
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("fasplus-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $tmp | Out-Null
+
+function Fail($message) {
+    Write-Host "error: $message" -ForegroundColor Red
+    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+    exit 1
+}
+
+try {
+    python --version *> $null
+    if ($LASTEXITCODE -ne 0) { Fail "python is required (3.11 or newer). Install it from python.org, then run this again." }
+} catch { Fail "python is required (3.11 or newer)." }
+$minor = & python -c "import sys; print(0 if sys.version_info >= (3, 11) else 1)"
+if ($minor.Trim() -ne "0") { Fail "FAS+ needs Python 3.11 or newer." }
+
+Write-Host "FAS+ __VERSION__  -  installing into $dest"
+
+$url = "$base/download/__TARBALL__"
+$tgz = Join-Path $tmp "fasplus.tar.gz"
+Write-Host "Downloading $url"
+Invoke-WebRequest -Uri $url -OutFile $tgz -UseBasicParsing
+
+$hash = (Get-FileHash -Algorithm SHA256 -Path $tgz).Hash.ToLower()
+if ($hash -ne "__SHA256__") { Fail "checksum mismatch: expected __SHA256__, got $hash" }
+Write-Host "checksum  ok (sha256 $hash)"
+
+tar -xzf $tgz -C $tmp
+if ($LASTEXITCODE -ne 0) { Fail "could not unpack the archive" }
+$pkg = Join-Path $tmp "__PACKAGE__"
+if (-not (Test-Path (Join-Path $pkg "bin\fas"))) { Fail "the archive did not contain bin\fas" }
+
+if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
+Move-Item -Path $pkg -Destination $dest
+
+$shimDir = Join-Path $env:USERPROFILE ".fasplus\bin"
+New-Item -ItemType Directory -Path $shimDir -Force | Out-Null
+$shim = Join-Path $shimDir "fas.cmd"
+"@echo off`r`npython `"$dest\bin\fas`" %*" | Set-Content -Path $shim -Encoding ASCII
+
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if ($userPath -notlike "*$shimDir*") {
+    [Environment]::SetEnvironmentVariable("Path", "$userPath;$shimDir", "User")
+    Write-Host ""
+    Write-Host "Added $shimDir to your user PATH. Open a new terminal to use it."
+}
+
+Write-Host ""
+Write-Host "Installed FAS+ to $dest"
+Write-Host "Shim     $shim"
+Write-Host ""
+Write-Host "Try it:"
+Write-Host "  fas version"
+Write-Host "  fas new hello; cd hello; fas run src/main.fas"
+Write-Host ""
+Write-Host "Docs: $base/docs/tour"
+Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+"""
+
+
+def install_script(base: str, sha256: str = "") -> str:
     """Renders install.sh with absolute URLs for the host it was requested from."""
     base = base.rstrip("/")
     return (
@@ -223,6 +318,19 @@ def install_script(base: str) -> str:
         .replace("__BASE__", base)
         .replace("__PACKAGE__", PACKAGE_DIR)
         .replace("__TARBALL__", TARBALL_NAME)
+        .replace("__SHA256__", sha256 or "0" * 64)
+    )
+
+
+def install_ps1(base: str, sha256: str = "") -> str:
+    """Renders the PowerShell installer for the same archive."""
+    base = base.rstrip("/")
+    return (
+        INSTALL_PS1.replace("__VERSION__", VERSION)
+        .replace("__BASE__", base)
+        .replace("__PACKAGE__", PACKAGE_DIR)
+        .replace("__TARBALL__", TARBALL_NAME)
+        .replace("__SHA256__", sha256 or "0" * 64)
     )
 
 
@@ -470,7 +578,7 @@ def run_format(source: str) -> dict:
 # --------------------------------------------------------------------------
 # HTTP server
 # --------------------------------------------------------------------------
-def _make_handler(archive: bytes, tarball: bytes, docs: dict[str, str], origin: str = ""):
+def _make_handler(bundle: dict, docs: dict[str, str], origin: str = ""):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     class Handler(BaseHTTPRequestHandler):
@@ -531,20 +639,41 @@ def _make_handler(archive: bytes, tarball: bytes, docs: dict[str, str], origin: 
             if path == f"/download/{TARBALL_NAME}":
                 return self._send(
                     200,
-                    tarball,
+                    bundle["tarball"],
                     MIME[".tar.gz"],
                     {"Content-Disposition": f'attachment; filename="{TARBALL_NAME}"'},
                 )
             if path == f"/download/{ARCHIVE_NAME}":
                 return self._send(
                     200,
-                    archive,
+                    bundle["archive"],
                     MIME[".zip"],
                     {"Content-Disposition": f'attachment; filename="{ARCHIVE_NAME}"'},
                 )
+            if path == f"/download/{TARBALL_NAME}.sha256":
+                body = f"{bundle['sha256']}  {TARBALL_NAME}\n".encode("utf-8")
+                return self._send(200, body, MIME[".txt"])
             if path == "/install.sh":
-                script = install_script(self._base_url())
+                script = install_script(self._base_url(), bundle["sha256"])
                 return self._send(200, script.encode("utf-8"), MIME[".sh"])
+            if path == "/install.ps1":
+                script = install_ps1(self._base_url(), bundle["sha256"])
+                return self._send(200, script.encode("utf-8"), MIME[".txt"])
+            if path == "/install.json":
+                # Machine-readable install metadata, for packaging and mirrors.
+                return self._json(
+                    {
+                        "version": VERSION,
+                        "package": PACKAGE_DIR,
+                        "tarball": f"{self._base_url()}/download/{TARBALL_NAME}",
+                        "zip": f"{self._base_url()}/download/{ARCHIVE_NAME}",
+                        "sha256": bundle["sha256"],
+                        "bytes": len(bundle["tarball"]),
+                        "install": f"curl -fsSL {self._base_url()}/install.sh | sh",
+                        "install_windows": f"irm {self._base_url()}/install.ps1 | iex",
+                        "requires": "python>=3.11",
+                    }
+                )
             if path.startswith("/docs/"):
                 return self._doc(path[len("/docs/") :])
             if path.startswith("/files/"):
@@ -585,7 +714,11 @@ def _make_handler(archive: bytes, tarball: bytes, docs: dict[str, str], origin: 
             path = (WEB_ROOT / relative).resolve()
             if not path.is_file():
                 return self._error(404, "not found")
-            body = path.read_text(encoding="utf-8").replace("__FAS_ORIGIN__", self._base_url())
+            body = (
+                path.read_text(encoding="utf-8")
+                .replace("__FAS_ORIGIN__", self._base_url())
+                .replace("__FAS_TARBALL__", TARBALL_NAME)
+            )
             return self._send(200, body.encode("utf-8"), MIME[".html"])
 
         def _static(self, relative: str) -> None:
@@ -691,10 +824,9 @@ def _detect_origin(host: str, port: int) -> str:
 
 
 def serve(host: str = "0.0.0.0", port: int = 8000, public_url: str = "") -> int:
-    archive = build_archive()
-    tarball = build_tarball()
+    bundle = install_bundle()
     origin = (public_url or _detect_origin(host, port)).rstrip("/")
-    Handler, server_class = _make_handler(archive, tarball, DOCS, origin)
+    Handler, server_class = _make_handler(bundle, DOCS, origin)
     try:
         server = server_class((host, port), Handler)
     except OSError as exc:
@@ -704,7 +836,8 @@ def serve(host: str = "0.0.0.0", port: int = 8000, public_url: str = "") -> int:
     print(f"  landing page  http://localhost:{port}/")
     print(f"  playground    http://localhost:{port}/#playground")
     print(f"  install       curl -fsSL http://localhost:{port}/install.sh | sh")
-    print(f"  download      http://localhost:{port}/download/{TARBALL_NAME} ({len(tarball) / 1024:.0f} KiB)")
+    print(f"  download      http://localhost:{port}/download/{TARBALL_NAME} ({len(bundle['tarball']) / 1024:.0f} KiB)")
+    print(f"  checksum      sha256 {bundle['sha256'][:16]}…")
     print("  press Ctrl+C to stop")
     try:
         server.serve_forever()
@@ -728,12 +861,39 @@ def build_site(output: Path, public_url: str = "") -> int:
     shutil.copytree(WEB_ROOT, output)
     for page in output.glob("*.html"):
         text = page.read_text(encoding="utf-8")
-        if "__FAS_ORIGIN__" in text:
-            page.write_text(text.replace("__FAS_ORIGIN__", origin or "http://localhost:8000"), encoding="utf-8")
+        if "__FAS_ORIGIN__" in text or "__FAS_TARBALL__" in text:
+            page.write_text(
+                text.replace("__FAS_ORIGIN__", origin or "http://localhost:8000")
+                .replace("__FAS_TARBALL__", TARBALL_NAME),
+                encoding="utf-8",
+            )
+    bundle = install_bundle(origin)
     (output / "download").mkdir(exist_ok=True)
-    (output / "download" / ARCHIVE_NAME).write_bytes(build_archive())
-    (output / "download" / TARBALL_NAME).write_bytes(build_tarball())
-    (output / "install.sh").write_text(install_script(origin), encoding="utf-8")
+    (output / "download" / ARCHIVE_NAME).write_bytes(bundle["archive"])
+    (output / "download" / TARBALL_NAME).write_bytes(bundle["tarball"])
+    (output / "download" / f"{TARBALL_NAME}.sha256").write_text(
+        f"{bundle['sha256']}  {TARBALL_NAME}\n", encoding="utf-8"
+    )
+    (output / "install.sh").write_text(install_script(origin, bundle["sha256"]), encoding="utf-8")
+    (output / "install.ps1").write_text(install_ps1(origin, bundle["sha256"]), encoding="utf-8")
+    (output / "install.json").write_text(
+        json.dumps(
+            {
+                "version": VERSION,
+                "package": PACKAGE_DIR,
+                "tarball": f"{origin or ''}/download/{TARBALL_NAME}",
+                "zip": f"{origin or ''}/download/{ARCHIVE_NAME}",
+                "sha256": bundle["sha256"],
+                "bytes": len(bundle["tarball"]),
+                "install": f"curl -fsSL {origin or ''}/install.sh | sh",
+                "install_windows": f"irm {origin or ''}/install.ps1 | iex",
+                "requires": "python>=3.11",
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     for slug, name in DOCS.items():
         text = (ROOT / name).read_text(encoding="utf-8")
         page = _doc_shell(slug, DOC_TITLES.get(slug, slug), render_markdown(text), origin or "http://localhost:8000")

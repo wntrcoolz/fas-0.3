@@ -654,6 +654,13 @@ def fas_web_install_script(base) -> str:
     return install_script(_as_str(base, "base"))
 
 
+def fas_web_install_ps1(base) -> str:
+    """The install.ps1 a Windows visitor at `base` should pipe into PowerShell."""
+    from .web import install_ps1
+
+    return install_ps1(_as_str(base, "base"))
+
+
 NATIVE = {
     # time
     "fas_now_ms": fas_now_ms,
@@ -719,4 +726,5 @@ NATIVE = {
     "fas_web_run": fas_web_run,
     "fas_web_markdown": fas_web_markdown,
     "fas_web_install_script": fas_web_install_script,
+    "fas_web_install_ps1": fas_web_install_ps1,
 }

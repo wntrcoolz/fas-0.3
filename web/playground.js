@@ -319,6 +319,23 @@
   });
 
   /* ---------------------------------------------------------------- */
+  /* OS tabs on the install panel                                      */
+  /* ---------------------------------------------------------------- */
+  const osTabs = document.querySelectorAll(".os-tab");
+  osTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      osTabs.forEach((other) => {
+        const on = other === tab;
+        other.classList.toggle("active", on);
+        other.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      document.querySelectorAll(".os-pane").forEach((pane) => {
+        pane.classList.toggle("active", pane.dataset.pane === tab.dataset.os);
+      });
+    });
+  });
+
+  /* ---------------------------------------------------------------- */
   paint();
   loadExamples();
 })();

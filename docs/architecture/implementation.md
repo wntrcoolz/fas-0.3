@@ -195,6 +195,15 @@ Playground executions
 set `VM.step_budget` and a `SIGALRM` timer, so a program with an infinite loop
 returns `R0031` instead of occupying the server; `fas run` leaves both unset.
 
+Three install routes share one `install_bundle()`: `install.sh` (POSIX shell),
+`install.ps1` (PowerShell) and `install.json` (version, byte counts, SHA-256 of
+the tarball and both install commands, for packaging and mirrors). Both scripts
+verify the digest before unpacking, and the checksum is also served standalone.
+`fas upgrade` re-fetches `install.sh` from the origin recorded in
+`$FAS_HOME/install-source`; `fas doctor` prints the resolved versions, install
+location, PATH link and package digest, so a broken install is diagnosable
+without guesswork.
+
 `fas web --build DIR` writes the same pages as a static site for hosting, with
 both archives in `DIR/download/` and `install.sh` beside them. The playground's
 API endpoints are absent there, which is why the page degrades to the editor

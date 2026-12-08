@@ -138,11 +138,16 @@ function web_install_script(base: String) -> String {
     return __web_install_script(base)
 }
 
+function web_install_ps1(base: String) -> String {
+    return __web_install_ps1(base)
+}
+
 extern "fas_web_archive" function __web_archive() -> Int
 extern "fas_web_archive_members" function __web_archive_members() -> [String]
 extern "fas_web_run" function __web_run(source: String) -> Map < String, Any >
 extern "fas_web_markdown" function __web_markdown(text: String) -> String
 extern "fas_web_install_script" function __web_install_script(base: String) -> String
+extern "fas_web_install_ps1" function __web_install_ps1(base: String) -> String
 
 function test_web_archive_contents() {
     // The download is built in memory; check it is a valid zip of the toolchain.
@@ -210,4 +215,12 @@ function test_web_install_script_strips_trailing_slash() {
     let script = web_install_script("http://localhost:9000/")
     assert script.contains("http://localhost:9000/install.sh")
     assert!script.contains("9000//")
+}
+
+function test_web_install_ps1_targets_windows() {
+    let script = web_install_ps1("https://fas.plus")
+    assert script.contains("irm https://fas.plus/install.ps1 | iex")
+    assert script.contains("Invoke-WebRequest")
+    assert script.contains("__PACKAGE__") == false
+    assert script.contains("Get-FileHash")
 }
