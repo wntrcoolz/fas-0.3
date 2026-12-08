@@ -1,0 +1,90 @@
+/// Time measurement.
+///
+/// Every function here is backed by a thin native primitive, so they are cheap
+/// enough to use inside hot loops when measuring.
+
+/// Milliseconds from an arbitrary fixed origin. Use it for intervals.
+pub function monotonic_ms() -> Int {
+    return __native_now_ms()
+}
+
+/// Wall-clock time as Unix seconds (includes fractional seconds).
+pub function unix_seconds() -> Float {
+    return __native_unix_seconds()
+}
+
+/// Sleeps the calling thread for `ms` milliseconds.
+pub function sleep(ms: Int) {
+    __native_sleep_ms(ms)
+}
+
+/// Formats a duration given in milliseconds as readable text.
+pub function format_duration(ms: Int) -> String {
+    if ms < 0 {
+        return "-" + format_duration(-ms)
+    }
+    if ms < 1000 {
+        return string(ms) + "ms"
+    }
+    if ms < 60_000 {
+        let seconds = Float(ms) / 1000.0
+        return string(seconds.round_to(2)) + "s"
+    }
+    let minutes = ms / 60_000
+    let seconds = (ms % 60_000) / 1000
+    return string(minutes) + "m " + string(seconds) + "s"
+}
+
+extern "fas_now_ms" function __native_now_ms() -> Int
+extern "fas_unix_seconds" function __native_unix_seconds() -> Float
+extern "fas_sleep_ms" function __native_sleep_ms(ms: Int)
+
+/// Milliseconds since the Unix epoch.
+pub function now_ms() -> Int {
+    return Float(__native_unix_seconds() * 1000.0).to_int()
+}
+
+/// Seconds since the Unix epoch.
+pub function epoch_seconds() -> Int {
+    return Float(__native_unix_seconds()).to_int()
+}
+
+/// Runs `body` and returns how long it took in milliseconds.
+///
+/// The measurement uses the monotonic clock, so it is unaffected by system
+/// clock adjustments.
+pub function measure(body: function()) -> Int {
+    let start = monotonic_ms()
+    body()
+    return monotonic_ms() - start
+}
+
+/// Formats milliseconds as `1h 2m 3s`.
+pub function format_long(ms: Int) -> String {
+    if ms < 1000 {
+        return string(ms) + "ms"
+    }
+    let hours = ms / 3_600_000
+    let minutes = (ms % 3_600_000) / 60_000
+    let seconds = (ms % 60_000) / 1000
+    var parts: [String] = []
+    if hours > 0 {
+        parts.push(string(hours) + "h")
+    }
+    if minutes > 0 {
+        parts.push(string(minutes) + "m")
+    }
+    if seconds > 0 {
+        parts.push(string(seconds) + "s")
+    }
+    var joined = ""
+    var index = 0
+    for part in parts {
+        if index > 0 {
+            joined += " "
+        }
+        joined += part
+        index += 1
+    }
+    return joined
+}

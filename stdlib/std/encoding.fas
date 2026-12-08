@@ -1,0 +1,53 @@
+/// Text encodings: hexadecimal, Base64 and UTF-8.
+///
+/// Encoding functions never fail. Decoding functions return
+/// `Result<String, String>` because malformed input has to be reported, not
+/// guessed at.
+
+/// Encodes text as lowercase hexadecimal of its UTF-8 bytes.
+pub function to_hex(text: String) -> String {
+    return __native_hex_encode(text)
+}
+
+/// Decodes hexadecimal text back into a String.
+pub function from_hex(text: String) -> Result<String, String>{
+    return __native_hex_decode(text)
+}
+
+/// Encodes text as standard Base64 (with `=` padding).
+pub function to_base64(text: String) -> String {
+    return __native_base64_encode(text)
+}
+
+/// Decodes standard Base64 text.
+pub function from_base64(text: String) -> Result<String, String>{
+    return __native_base64_decode(text)
+}
+
+/// The number of bytes in the UTF-8 encoding of `text`.
+pub function byte_length(text: String) -> Int {
+    return __native_utf8_length(text)
+}
+
+/// The UTF-8 bytes of `text`, each in 0..255.
+pub function to_bytes(text: String) -> [Int] {
+    return __native_utf8_encode(text)
+}
+
+/// Rebuilds a String from UTF-8 bytes, validating them.
+pub function from_bytes(bytes: [Int]) -> Result<String, String>{
+    return __native_utf8_decode(bytes)
+}
+
+/// Uppercase hexadecimal, e.g. for colour codes.
+pub function to_hex_upper(text: String) -> String {
+    return to_hex(text).to_upper()
+}
+
+extern "fas_hex_encode" function __native_hex_encode(text: String) -> String
+extern "fas_hex_decode" function __native_hex_decode(text: String) -> Result < String, String >
+extern "fas_base64_encode" function __native_base64_encode(text: String) -> String
+extern "fas_base64_decode" function __native_base64_decode(text: String) -> Result < String, String >
+extern "fas_utf8_length" function __native_utf8_length(text: String) -> Int
+extern "fas_utf8_encode" function __native_utf8_encode(text: String) -> [Int]
+extern "fas_utf8_decode" function __native_utf8_decode(bytes: [Int]) -> Result < String, String >

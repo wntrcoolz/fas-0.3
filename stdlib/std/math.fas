@@ -1,0 +1,188 @@
+/// Mathematical functions and constants.
+
+/// Archimedes' constant.
+pub const PI: Float = 3.141592653589793
+
+/// Euler's number.
+pub const E: Float = 2.718281828459045
+
+/// Square root of two.
+pub const SQRT_2: Float = 1.4142135623730951
+
+/// Absolute value of a Float.
+pub function abs(value: Float) -> Float {
+    if value < 0.0 {
+        return -value
+    }
+    return value
+}
+
+/// Square root. Negative inputs produce NaN, matching IEEE 754.
+pub function sqrt(value: Float) -> Float {
+    return __native_sqrt(value)
+}
+
+/// Raises `base` to the power `exponent`.
+pub function pow(base: Float, exponent: Float) -> Float {
+    return __native_pow(base, exponent)
+}
+
+/// Sine in radians.
+pub function sin(radians: Float) -> Float {
+    return __native_sin(radians)
+}
+
+/// Cosine in radians.
+pub function cos(radians: Float) -> Float {
+    return __native_cos(radians)
+}
+
+/// Tangent in radians.
+pub function tan(radians: Float) -> Float {
+    return __native_tan(radians)
+}
+
+/// Arctangent of `y / x`, using the signs of both to pick the quadrant.
+pub function atan2(y: Float, x: Float) -> Float {
+    return __native_atan2(y, x)
+}
+
+/// Natural logarithm.
+pub function ln(value: Float) -> Float {
+    return __native_log(value)
+}
+
+/// Base-10 logarithm.
+pub function log10(value: Float) -> Float {
+    return __native_log10(value)
+}
+
+/// Euler's number raised to `value`.
+pub function exp(value: Float) -> Float {
+    return __native_exp(value)
+}
+
+/// Converts degrees to radians.
+pub function to_radians(degrees: Float) -> Float {
+    return degrees * PI / 180.0
+}
+
+/// Converts radians to degrees.
+pub function to_degrees(radians: Float) -> Float {
+    return radians * 180.0 / PI
+}
+
+/// Largest integer less than or equal to `value`, as Float.
+pub function floor(value: Float) -> Float {
+    return __native_floor(value)
+}
+
+/// Smallest integer greater than or equal to `value`, as Float.
+pub function ceil(value: Float) -> Float {
+    return __native_ceil(value)
+}
+
+/// Nearest integer, halfway cases away from zero.
+pub function round(value: Float) -> Float {
+    return __native_round(value)
+}
+
+/// Remainder of `a / b` with the sign of `b` (floating point).
+pub function modulo(a: Float, b: Float) -> Float {
+    return __native_fmod(a, b)
+}
+
+/// Greatest common divisor of two non-negative Ints.
+pub function gcd(a: Int, b: Int) -> Int {
+    var x = a
+    var y = b
+    while y != 0 {
+        let temporary = y
+        y = x % y
+        x = temporary
+    }
+    return x
+}
+
+/// Least common multiple; returns 0 when either input is 0.
+pub function lcm(a: Int, b: Int) -> Int {
+    if a == 0 || b == 0 {
+        return 0
+    }
+    return (a / gcd(a, b)) * b
+}
+
+/// True when `n` is a prime number.
+pub function is_prime(n: Int) -> Bool {
+    if n < 2 {
+        return false
+    }
+    if n % 2 == 0 {
+        return n == 2
+    }
+    var divisor = 3
+    while divisor * divisor <= n {
+        if n % divisor == 0 {
+            return false
+        }
+        divisor += 2
+    }
+    return true
+}
+
+/// Integer power using repeated squaring.
+pub function int_pow(base: Int, exponent: Int) -> Int {
+    if exponent < 0 {
+        return 0
+    }
+    var result = 1
+    var factor = base
+    var power = exponent
+    while power > 0 {
+        if power % 2 == 1 {
+            result = result * factor
+        }
+        factor = factor * factor
+        power = power / 2
+    }
+    return result
+}
+
+/// Arithmetic mean of a non-empty list.
+pub function mean(values: [Float]) -> Float {
+    if values.is_empty() {
+        return 0.0
+    }
+    var total = 0.0
+    for value in values {
+        total += value
+    }
+    return total / Float(values.len())
+}
+
+/// Linear interpolation between `a` and `b`.
+pub function lerp(a: Float, b: Float, t: Float) -> Float {
+    return a + (b - a) * t
+}
+
+/// Maps `value` from `[in_low, in_high]` into `[out_low, out_high]`.
+pub function remap(value: Float, in_low: Float, in_high: Float, out_low: Float, out_high: Float) -> Float {
+    if in_high == in_low {
+        return out_low
+    }
+    return out_low + (value - in_low) * (out_high - out_low) / (in_high - in_low)
+}
+
+extern "fas_sqrt" function __native_sqrt(value: Float) -> Float
+extern "fas_pow" function __native_pow(base: Float, exponent: Float) -> Float
+extern "fas_sin" function __native_sin(value: Float) -> Float
+extern "fas_cos" function __native_cos(value: Float) -> Float
+extern "fas_tan" function __native_tan(value: Float) -> Float
+extern "fas_atan2" function __native_atan2(y: Float, x: Float) -> Float
+extern "fas_log" function __native_log(value: Float) -> Float
+extern "fas_log10" function __native_log10(value: Float) -> Float
+extern "fas_exp" function __native_exp(value: Float) -> Float
+extern "fas_floor" function __native_floor(value: Float) -> Float
+extern "fas_ceil" function __native_ceil(value: Float) -> Float
+extern "fas_round" function __native_round(value: Float) -> Float
+extern "fas_fmod" function __native_fmod(a: Float, b: Float) -> Float

@@ -1,0 +1,226 @@
+import std.time
+import std.process
+import std.fs
+import std.thread
+import std.async
+
+function test_time_monotonic_and_epoch() {
+    let a = time.monotonic_ms()
+    let b = time.monotonic_ms()
+    assert b >= a
+    assert time.now_ms() > 0
+    assert time.epoch_seconds() > 1700000000
+    assert time.unix_seconds() > 1.7e9
+}
+
+function test_format_duration() {
+    assert time.format_duration(1500) == "1.5s"
+    assert time.format_duration(0) == "0ms"
+    assert time.format_duration(500) == "500ms"
+}
+
+function test_format_long() {
+    assert time.format_long(3725000) == "1h 2m 5s"
+    assert time.format_long(1500) == "1s"
+    assert time.format_long(61_000) == "1m 1s"
+}
+
+function test_measure() {
+    let elapsed = time.measure(() => { print("") })
+    assert elapsed >= 0
+}
+
+function test_sleep() {
+    let started = time.monotonic_ms()
+    time.sleep(20)
+    assert time.monotonic_ms() - started >= 15
+}
+
+function test_process_arguments() {
+    let args = process.arguments()
+    assert args.len() >= 0
+    for arg in args {
+        assert arg.len() >= 0
+    }
+}
+
+function test_process_environment() {
+    assert process.program_name().len() > 0
+    let home = process.env("PATH")
+    assert home.is_some()
+    assert process.env_or("FAST_SURELY_UNSET_VARIABLE", "fallback") == "fallback"
+}
+
+function test_fs_round_trip() {
+    let path = "/tmp/fasplus_test_roundtrip.txt"
+    assert fs.write_text(path, "line one\nline two").is_ok()
+    assert fs.exists(path)
+    assert fs.read_text(path).unwrap() == "line one\nline two"
+    assert fs.read_lines(path).unwrap() == ["line one", "line two"]
+    assert fs.append_text(path, "\nline three").is_ok()
+    assert fs.read_lines(path).unwrap().len() == 3
+    assert fs.remove(path).is_ok()
+    assert!fs.exists(path)
+}
+
+function test_fs_paths() {
+    assert fs.join(["a", "b", "c"]) == "a/b/c"
+    assert fs.file_name("/tmp/example.txt") == "example.txt"
+    assert fs.extension("/tmp/example.txt") == "txt"
+    assert fs.parent("/tmp/example.txt") == "/tmp"
+}
+
+function test_fs_missing_file_is_error() {
+    assert fs.read_text("/tmp/definitely_missing_fas_file.txt").is_err()
+}
+
+function test_thread_cpu_count() {
+    assert thread.cpu_count() >= 1
+    assert thread.current_name().len() > 0
+    thread.yield_now()
+}
+
+function test_async_parallel_map() {
+    let values = async.parallel_map([1, 2, 3, 4],(n: Int) => n * n)
+    assert values == [1, 4, 9, 16]
+}
+
+function test_async_join_all() {
+    var handles: [Task<Int>] = []
+    handles.push(spawn (1 + 1))
+    handles.push(spawn (2 + 2))
+    assert async.join_all(handles) == [2, 4]
+}
+
+function test_await_value() {
+    let handle = spawn (6 * 7)
+    assert await handle == 42
+}
+
+function test_thread_run_load() {
+    var seen: [Int] = []
+    let elapsed = thread.run_load(4, 2,() => { seen.push(1) })
+    assert elapsed >= 0
+    assert seen.len() == 4
+}
+
+// The website is part of the toolchain, so its behaviour is testable from FAS+.
+struct WebResult {
+    ok: Bool,
+    phase: String,
+    stdout: String,
+    stderr: String,
+}
+
+function web_run(source: String) -> WebResult {
+    let raw = __web_run(source)
+    return WebResult {
+        ok: bool(raw["ok"]),
+        phase: string(raw["phase"]),
+        stdout: string(raw["stdout"]),
+        stderr: string(raw["stderr"]),
+    }
+}
+
+function web_build_archive() -> Int {
+    return __web_archive()
+}
+
+function web_archive_members() -> [String] {
+    return __web_archive_members()
+}
+
+function web_markdown(text: String) -> String {
+    return __web_markdown(text)
+}
+
+function web_install_script(base: String) -> String {
+    return __web_install_script(base)
+}
+
+function web_install_ps1(base: String) -> String {
+    return __web_install_ps1(base)
+}
+
+extern "fas_web_archive" function __web_archive() -> Int
+extern "fas_web_archive_members" function __web_archive_members() -> [String]
+extern "fas_web_run" function __web_run(source: String) -> Map < String, Any >
+extern "fas_web_markdown" function __web_markdown(text: String) -> String
+extern "fas_web_install_script" function __web_install_script(base: String) -> String
+extern "fas_web_install_ps1" function __web_install_ps1(base: String) -> String
+
+function test_web_archive_contents() {
+    // The download is built in memory; check it is a valid zip of the toolchain.
+    let archive_size = web_build_archive()
+    assert archive_size > 10_000
+    let names = web_archive_members()
+    var has_fas = false
+    var has_stdlib = false
+    for name in names {
+        if name == "fasplus-0.3.0/bin/fas" {
+            has_fas = true
+        }
+        if name.contains("fasplus-0.3.0/stdlib/std/core.fas") {
+            has_stdlib = true
+        }
+    }
+    assert has_fas
+    assert has_stdlib
+}
+
+function test_web_playground_runs() {
+    let result = web_run("function main() { print(6 * 7) }")
+    assert result.ok
+    assert result.stdout == "42\n"
+}
+
+function test_web_playground_reports_compile_errors() {
+    let result = web_run("function main() {\n    let x: Int = \"text\"\n}")
+    assert!result.ok
+    assert result.phase == "compile"
+    assert result.stderr.contains("E0231")
+}
+
+function test_web_playground_reports_runtime_errors() {
+    let result = web_run("function main() {\n    let values = [1]\n    print(values[9])\n}")
+    assert!result.ok
+    assert result.phase == "runtime"
+    assert result.stderr.contains("R0017")
+}
+
+function test_web_playground_stops_runaway_loops() {
+    let result = web_run("function main() {\n    var i = 0\n    loop { i += 1 }\n}")
+    assert!result.ok
+    assert result.stderr.contains("R0031")
+}
+
+function test_web_markdown_renders() {
+    let html = web_markdown("# Title\n\nSome `code` and **bold**.\n\n```fas\nprint(1)\n```\n")
+    assert html.contains("<h1 id=\"title\">Title</h1>")
+    assert html.contains("<code>code</code>")
+    assert html.contains("<strong>bold</strong>")
+    assert html.contains("print(1)")
+}
+
+function test_web_install_script_uses_request_host() {
+    // The one-liner must name the host the visitor reached, not localhost.
+    let script = web_install_script("https://fas.plus")
+    assert script.contains("https://fas.plus/install.sh")
+    assert script.contains("/download/fasplus-0.3.0.tar.gz")
+    assert script.contains("#!/bin/sh")
+    assert!script.contains("127.0.0.1")
+}
+
+function test_web_install_script_strips_trailing_slash() {
+    let script = web_install_script("http://localhost:9000/")
+    assert script.contains("http://localhost:9000/install.sh")
+    assert!script.contains("9000//")
+}
+
+function test_web_install_ps1_targets_windows() {
+    let script = web_install_ps1("https://fas.plus")
+    assert script.contains("irm https://fas.plus/install.ps1 | iex")
+    assert script.contains("Invoke-WebRequest")
+    assert script.contains("__PACKAGE__") == false
+    assert script.contains("Get-FileHash")
+}

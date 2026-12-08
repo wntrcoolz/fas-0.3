@@ -1,0 +1,42 @@
+/// Hashing and message digests.
+///
+/// These are the standard digests you need for checksums, cache keys and
+/// content addressing. They are *not* a password hashing scheme: passwords need
+/// a salted, deliberately slow KDF, which this module does not yet provide.
+
+/// The SHA-256 digest of `text`, as 64 lowercase hexadecimal characters.
+pub function sha256(text: String) -> String {
+    return __native_sha256(text)
+}
+
+/// The MD5 digest of `text`, as 32 lowercase hexadecimal characters.
+///
+/// MD5 is broken for security purposes; it is provided for compatibility with
+/// existing checksums only.
+pub function md5(text: String) -> String {
+    return __native_md5(text)
+}
+
+/// A short, stable fingerprint of `text` (the first 16 hex digits of SHA-256).
+pub function fingerprint(text: String) -> String {
+    return sha256(text).substring(0, 16)
+}
+
+/// Compares two strings without an early exit on the first difference.
+///
+/// Timing-safe comparison matters when checking tokens or signatures.
+pub function constant_time_equals(left: String, right: String) -> Bool {
+    if left.len() != right.len() {
+        return false
+    }
+    var difference = 0
+    for index in 0..left.len() {
+        let a = left.byte_at(index)
+        let b = right.byte_at(index)
+        difference = difference | (a ^ b)
+    }
+    return difference == 0
+}
+
+extern "fas_sha256" function __native_sha256(text: String) -> String
+extern "fas_md5" function __native_md5(text: String) -> String

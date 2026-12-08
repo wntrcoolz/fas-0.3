@@ -1,0 +1,108 @@
+/// Structures, enumerations, matching, interfaces and tuples.
+
+struct Point {
+    x: Int,
+    y: Int,
+}
+
+struct Counter {
+    value: Int,
+}
+
+impl Counter {
+    function bump(amount: Int) -> Counter {
+        return Counter { value: self.value + amount }
+    }
+}
+
+enum Shape {
+    Circle(Float),
+    Square(Float),
+    Empty,
+}
+
+interface Measured {
+    function measure() -> Int
+}
+
+struct Ruler {
+    units: Int,
+}
+
+impl Measured for Ruler {
+    function measure() -> Int {
+        return self.units
+    }
+}
+
+function test_struct_literal_and_fields() {
+    let p = Point { x: 3, y: 4 }
+    assert p.x == 3
+    assert p.y == 4
+}
+
+function test_struct_equality() {
+    assert Point { x: 1, y: 2 } == Point { x: 1, y: 2 }
+    assert Point { x: 1, y: 2 } != Point { x: 1, y: 3 }
+}
+
+function test_immutable_value_update() {
+    let start = Counter { value: 1 }
+    let next = start.bump(4)
+    assert start.value == 1
+    assert next.value == 5
+}
+
+function test_enum_variants() {
+    let shape = Shape.Circle(2.0)
+    match shape {
+        Shape.Circle(radius) => { assert radius == 2.0 },
+        Shape.Square(_) => { assert false },
+        Shape.Empty => { assert false },
+    }
+}
+
+function test_match_with_wildcard() {
+    let shape = Shape.Empty
+    var label = ""
+    match shape {
+        Shape.Circle(_) => { label = "round" },
+        Shape.Square(_) => { label = "boxy" },
+        _ => { label = "nothing" },
+    }
+    assert label == "nothing"
+}
+
+function test_match_returns_value() {
+    let n = 3
+    let parity = match n % 2 {
+        0 => "even",
+        _ => "odd",
+    }
+    assert parity == "odd"
+}
+
+function test_interface_dispatch() {
+    let r = Ruler { units: 12 }
+    assert r.measure() == 12
+}
+
+function test_tuple_access() {
+    let pair = (1, "two")
+    assert pair.0 == 1
+    assert pair.1 == "two"
+}
+
+function test_generic_struct() {
+    let item = Item<Int>{ value: 9 }
+    assert item.value == 9
+}
+
+struct Item<T>{
+    value: T,
+}
+
+function test_generic_struct_of_string() {
+    let item = Item<String>{ value: "hi" }
+    assert item.value == "hi"
+}

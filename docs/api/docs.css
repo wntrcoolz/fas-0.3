@@ -1,0 +1,16 @@
+:root { --bg:#0f1115; --panel:#171a21; --text:#e6e8ee; --muted:#9aa3b2; --accent:#5fd1a4; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.6 "Inter", system-ui, sans-serif; background:var(--bg); color:var(--text); }
+header { padding:2.5rem 2rem 1.5rem; border-bottom:1px solid #232833; }
+header h1 { margin:0 0 .25rem; font-size:1.9rem; }
+header p { margin:0; color:var(--muted); }
+main { max-width:60rem; margin:0 auto; padding:2rem; }
+section { background:var(--panel); border:1px solid #232833; border-radius:12px; padding:1.25rem 1.5rem; margin-bottom:1.25rem; }
+h2 { margin:0 0 .5rem; font-size:1.15rem; }
+.tag { display:inline-block; font-size:.72rem; text-transform:uppercase; letter-spacing:.08em;
+       color:var(--accent); border:1px solid #2c5c47; border-radius:999px; padding:.1rem .55rem; margin-right:.5rem; }
+code, pre { font-family:"JetBrains Mono", ui-monospace, monospace; font-size:.9rem; }
+pre { background:#0b0d11; padding:.9rem 1rem; border-radius:8px; overflow-x:auto; border:1px solid #1d222b; }
+.doc { color:var(--muted); white-space:pre-wrap; margin:.5rem 0 0; }
+a { color:var(--accent); text-decoration:none; }
+nav ul { list-style:none; padding:0; columns:2; }

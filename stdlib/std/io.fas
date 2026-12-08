@@ -1,0 +1,60 @@
+/// Console input and output.
+///
+/// Every function here is a thin wrapper over the VM's stream primitives, so
+/// there is no buffering surprise: writes reach the stream immediately.
+
+/// Writes `value` followed by a newline to standard output.
+pub function print_line(value: Any) {
+    print(value)
+}
+
+/// Writes `value` to standard output without a trailing newline.
+pub function write(value: Any) {
+    print_no_newline(value)
+}
+
+/// Writes `message` followed by a newline to standard error.
+pub function error_line(message: Any) {
+    print_error(message)
+}
+
+/// Reads one line from standard input, without its line ending.
+pub function read_line() -> String {
+    return __native_read_line()
+}
+
+/// Writes `prompt`, then reads one line from standard input.
+pub function prompt(text: String) -> String {
+    print_no_newline(text)
+    return __native_read_line()
+}
+
+/// Reads one line and parses it as an Int.
+///
+/// Returns `Err` with the offending text when the line is not a number, so the
+/// caller decides whether that is fatal.
+pub function read_int() -> Result<Int, String>{
+    let text = __native_read_line().trim()
+    return text.parse_int()
+}
+
+/// Reads one line and parses it as a Float.
+pub function read_float() -> Result<Float, String>{
+    let text = __native_read_line().trim()
+    return text.parse_float()
+}
+
+/// Writes a blank line.
+pub function newline() {
+    print("")
+}
+
+/// Renders a list of values, one per line.
+pub function print_lines(values: [String]) {
+    for value in values {
+        print(value)
+    }
+}
+
+extern "read_line" function __native_read_line() -> String
+extern "print" function print_no_newline(value: Any)

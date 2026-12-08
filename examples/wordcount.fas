@@ -1,0 +1,31 @@
+/// Counts how often each word appears in a text file.
+///
+///     ./bin/fas run examples/wordcount.fas -- README.md
+
+import std.fs
+import std.process
+import std.string
+
+function main() {
+    let args = process.arguments()
+    if args.is_empty() {
+        print("usage: fas run examples/wordcount.fas -- FILE")
+        return
+    }
+    let text = fs.read_text(args[0]).unwrap_or("")
+    var counts = { "": 0 }
+    counts.clear()
+    for line in string.split_lines(text) {
+        for word in line.to_lower().replace(",", " ").replace(".", " ").split(" ") {
+            let cleaned = word.trim()
+            if cleaned.is_empty() {
+                continue
+            }
+            let seen = counts.get(cleaned).unwrap_or(0)
+            counts[cleaned] = seen + 1
+        }
+    }
+    for entry in counts {
+        print(entry.0 + ": " + string(entry.1))
+    }
+}

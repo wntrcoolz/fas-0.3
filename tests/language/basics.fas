@@ -1,0 +1,113 @@
+/// Core language behaviour: values, operators, control flow.
+
+function test_integer_arithmetic() {
+    assert 2 + 3 == 5
+    assert 7 - 10 == -3
+    assert 6 * 7 == 42
+    assert 7 / 2 == 3
+    assert 7 % 3 == 1
+}
+
+function test_float_arithmetic() {
+    assert 1.5 + 2.5 == 4.0
+    assert 3.0 * 2.0 == 6.0
+    assert 1.0 / 4.0 == 0.25
+}
+
+function test_operator_precedence() {
+    assert 2 + 3 * 4 == 14
+    assert(2 + 3) * 4 == 20
+    assert 2 * 3 + 4 * 5 == 26
+}
+
+function test_comparison_and_logic() {
+    assert 1 < 2
+    assert 2 <= 2
+    assert 3 > 2
+    assert 2 >= 2
+    assert 1 != 2
+    assert true && false == false
+    assert true || false
+    assert!false
+}
+
+function test_bitwise() {
+    assert(6 & 3) == 2
+    assert(6 | 3) == 7
+    assert(6 ^ 3) == 5
+    assert(1 << 4) == 16
+    assert(16 >> 2) == 4
+}
+
+function test_string_concatenation() {
+    var text = "FAS"
+    text += "+"
+    assert text == "FAS+"
+    assert "a" + "b" == "ab"
+    assert len("hello") == 5
+}
+
+function test_if_else_chain() {
+    let value = 7
+    var label = "none"
+    if value < 5 {
+        label = "small"
+    } else if value < 10 {
+        label = "medium"
+    } else {
+        label = "large"
+    }
+    assert label == "medium"
+}
+
+function test_while_loop() {
+    var total = 0
+    var index = 1
+    while index <= 5 {
+        total += index
+        index += 1
+    }
+    assert total == 15
+}
+
+function test_for_over_range() {
+    var total = 0
+    for index in 1..6 {
+        total += index
+    }
+    assert total == 15
+}
+
+function test_for_over_list() {
+    let values = [3, 1, 4]
+    var total = 0
+    for value in values {
+        total += value
+    }
+    assert total == 8
+}
+
+function test_break_and_continue() {
+    var seen = 0
+    var index = 0
+    while index < 10 {
+        index += 1
+        if index % 2 == 0 {
+            continue
+        }
+        if index > 7 {
+            break
+        }
+        seen += 1
+    }
+    assert seen == 4
+}
+
+function test_compound_assignment() {
+    var value = 10
+    value += 5
+    value -= 3
+    value *= 2
+    value /= 4
+    assert value == 6
+}

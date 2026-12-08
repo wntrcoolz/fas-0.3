@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAS+ — a statically typed language with its own bytecode VM</title>
+<meta name="description" content="FAS+ is a small, statically typed programming language with a real compiler, bytecode virtual machine, formatter, linter, test runner and standard library. Install it with one command.">
+<meta name="theme-color" content="#08080A">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"><div class="backdrop-glow"></div></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/" aria-label="FAS+ home">
+      <img src="/mark.svg" alt="" class="brand-mark" width="46" height="32">
+      <span class="brand-name">FAS<span class="brand-plus">+</span></span>
+    </a>
+
+    <nav class="nav" aria-label="Main">
+      <a href="#install">Install</a>
+      <a href="#playground">Playground</a>
+      <a href="#language">Language</a>
+      <a href="#guides">Docs</a>
+      <a href="#install">Download</a>
+    </nav>
+
+    <div class="topbar-actions">
+      <a class="button ghost small" href="/download/fasplus-0.3.0.zip" download>Source zip</a>
+      <a class="button primary small" href="#install">Get started</a>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ------------------------------------------------------------------ -->
+  <!-- Hero                                                                -->
+  <!-- ------------------------------------------------------------------ -->
+  <section class="hero">
+    <div class="shell hero-inner">
+      <a class="eyebrow" href="#install">
+        <span class="dot"></span>
+        FAS+ 0.3.0 released
+        <span class="eyebrow-sep"></span>
+        <span class="eyebrow-muted">106 tests · 13 stdlib modules</span>
+        <span class="eyebrow-arrow">→</span>
+      </a>
+
+      <h1 class="display">
+        A language<br>
+        that builds<br>
+        <span class="grad-text">itself.</span>
+      </h1>
+
+      <p class="lede">
+        FAS+ is a small, statically typed language with a real bytecode compiler and
+        virtual machine — plus the formatter, linter, test runner and nineteen-thousand-line
+        standard library that make it usable on day one. No pip. No toolchain to assemble.
+      </p>
+
+      <div class="hero-actions">
+        <a class="button primary" href="#install">Install FAS+</a>
+        <a class="button" href="#playground">Open the playground</a>
+      </div>
+
+      <div class="install-block" id="install-command">
+        <div class="install-head">
+          <span class="install-label">Terminal — bash, zsh, or the one in VS Code</span>
+          <button class="copy" data-copy="curl -fsSL __FAS_ORIGIN__/install.sh | sh" title="Copy the command">copy</button>
+        </div>
+        <div class="install-body">
+          <span class="prompt">$</span>
+          <code class="install-code"><span class="t-cmd">curl</span> -fsSL __FAS_ORIGIN__/install.sh <span class="t-pipe">|</span> <span class="t-cmd">sh</span></code>
+          <span class="caret" aria-hidden="true"></span>
+        </div>
+        <div class="install-foot">
+          <span>Python 3.11+ required</span>
+          <span class="sep">·</span>
+          <span>installs to <code>~/.fasplus</code></span>
+          <span class="sep">·</span>
+          <span>adds the <code>fas</code> command</span>
+        </div>
+      </div>
+
+      <div class="hero-code" aria-hidden="true">
+        <div class="code-chrome">
+          <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+          <span class="code-name">examples/hello.fas</span>
+        </div>
+<pre><code><span class="c">// a whole program</span>
+<span class="k">import</span> std.async
+
+<span class="k">struct</span> <span class="t">Point</span> { x: <span class="t">Int</span>, y: <span class="t">Int</span> }
+
+<span class="k">impl</span> <span class="t">Point</span> {
+    <span class="k">function</span> <span class="f">norm2</span>() -&gt; <span class="t">Int</span> {
+        <span class="k">return</span> self.x * self.x + self.y * self.y
+    }
+}
+
+<span class="k">function</span> <span class="f">main</span>() {
+    <span class="k">let</span> p = <span class="t">Point</span> { x: <span class="n">3</span>, y: <span class="n">4</span> }
+    print(p.norm2())                                  <span class="c">// 25</span>
+    print(async.parallel_map([<span class="n">1</span>, <span class="n">2</span>], (n: <span class="t">Int</span>) =&gt; n * n))
+}</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------------ -->
+  <!-- Metrics                                                             -->
+  <!-- ------------------------------------------------------------------ -->
+  <section class="metrics">
+    <div class="shell metrics-inner">
+      <div class="metric"><span class="metric-value">106</span><span class="metric-label">tests, green</span></div>
+      <div class="metric"><span class="metric-value">13</span><span class="metric-label">stdlib modules</span></div>
+      <div class="metric"><span class="metric-value">0</span><span class="metric-label">dependencies</span></div>
+      <div class="metric"><span class="metric-value">5</span><span class="metric-label">compiler stages</span></div>
+      <div class="metric"><span class="metric-value">&lt;1s</span><span class="metric-label">cold start</span></div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------------ -->
+  <!-- Features                                                            -->
+  <!-- ------------------------------------------------------------------ -->
+  <section class="section" id="features">
+    <div class="shell">
+      <div class="section-head">
+        <span class="kicker">The toolchain</span>
+        <h2 class="display-sm">Everything a language needs,<br>and nothing it doesn't.</h2>
+        <p class="section-lede">
+          A lexer, parser, type checker, bytecode compiler and stack VM, written from
+          scratch in Python. The same binary formats the docs, lints the lint and
+          runs the tests.
+        </p>
+      </div>
+
+      <div class="card-grid">
+        <article class="card">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 6 3 12l5 6M16 6l5 6-5 6"/></svg>
+          </div>
+          <h3>Compiled, not interpreted</h3>
+          <p>Source becomes typed SSA-style bytecode in five passes. <code>fas disasm</code> prints exactly what the machine will execute.</p>
+          <ul class="ticks">
+            <li>Lexer → parser → sema → compiler → VM</li>
+            <li>Source maps back to line and column</li>
+            <li>Deterministic <code>fas build</code> artifacts</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M6.3 6.3l2.8 2.8m5.8 5.8 2.8 2.8m0-11.4-2.8 2.8m-5.8 5.8-2.8 2.8"/></svg>
+          </div>
+          <h3>Batteries in the box</h3>
+          <p>Format, lint, test, document, scaffold and serve — one command each, no plugins, no config files to learn.</p>
+          <ul class="ticks">
+            <li><code>fmt --check</code> for CI</li>
+            <li>Ten lint rules with fix hints</li>
+            <li><code>doc</code> emits a static HTML reference</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h16M4 12h10M4 17h13"/></svg>
+          </div>
+          <h3>Types that stay out of the way</h3>
+          <p>Inference for the obvious cases, explicit annotations where they matter. Generics, interfaces, enums with payloads and exhaustive <code>match</code>.</p>
+          <ul class="ticks">
+            <li><code>Option</code> / <code>Result</code> with <code>?</code></li>
+            <li>Closures and higher-order helpers</li>
+            <li>No null. No exceptions. No surprises.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h16v11H8l-4 4z"/></svg>
+          </div>
+          <h3>Real concurrency</h3>
+          <p><code>spawn</code> and <code>await</code> run on actual OS threads through <code>std.async</code>, with channels in <code>std.thread</code>.</p>
+          <ul class="ticks">
+            <li><code>async function</code> and task handles</li>
+            <li><code>parallel_map</code> with bounded workers</li>
+            <li>Mutex-protected shared state</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3 4 7v6c0 4 3.5 7 8 8 4.5-1 8-4 8-8V7z"/></svg>
+          </div>
+          <h3>Errors you can act on</h3>
+          <p>Every diagnostic carries a stable code, a caret in the source and a hint. <code>E0231</code> means the same thing everywhere it appears.</p>
+          <ul class="ticks">
+            <li>Stable <code>E</code> / <code>C</code> / <code>R</code> / <code>L</code> ranges</li>
+            <li>Machine-readable exit codes 0 / 1 / 2</li>
+            <li>Hints written by someone who hit the bug</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+          </div>
+          <h3>Built for agents</h3>
+          <p>Two documents are enough for an AI builder to write correct FAS+: the spec and the stdlib reference. Then it checks its own work.</p>
+          <ul class="ticks">
+            <li>Loop on <code>fas check</code> until exit 0</li>
+            <li>Accept when <code>fas test</code> reports 0 failures</li>
+            <li>Finish with <code>fmt</code> and <code>lint</code></li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------------ -->
+  <!-- Install                                                             -->
+  <!-- ------------------------------------------------------------------ -->
+  <section class="section section-alt" id="install">
+    <div class="shell">
+      <div class="section-head">
+        <span class="kicker">Install</span>
+        <h2 class="display-sm">One command. Three seconds. Done.</h2>
+        <p class="section-lede">
+          FAS+ ships as a single archive with a Python entry point. The installer
+          verifies its checksum, unpacks it, links the <code>fas</code> command and
+          gets out of your way. No package manager, no virtualenv, no build step.
+        </p>
+      </div>
+
+      <div class="install-panel">
+        <div class="os-tabs" role="tablist" aria-label="Install method">
+          <button class="os-tab active" role="tab" data-os="unix" aria-selected="true">macOS &amp; Linux</button>
+          <button class="os-tab" role="tab" data-os="windows" aria-selected="false">Windows</button>
+          <button class="os-tab" role="tab" data-os="offline" aria-selected="false">Offline / manual</button>
+          <span class="os-note">Python 3.11+ required</span>
+        </div>
+
+        <div class="os-pane active" data-pane="unix">
+          <div class="install-body">
+            <span class="prompt">$</span>
+            <code class="install-code"><span class="t-cmd">curl</span> -fsSL __FAS_ORIGIN__/install.sh <span class="t-pipe">|</span> <span class="t-cmd">sh</span></code>
+            <button class="copy" data-copy="curl -fsSL __FAS_ORIGIN__/install.sh | sh">copy</button>
+          </div>
+          <p class="os-detail">
+            Works in bash, zsh, fish (via <code>sh</code>), and the integrated terminal
+            in VS Code, Cursor and Zed. Installs to <code>~/.fasplus</code>, links
+            <code>~/.local/bin/fas</code>, prints the PATH line if it is missing.
+          </p>
+        </div>
+
+        <div class="os-pane" data-pane="windows">
+          <div class="install-body">
+            <span class="prompt">PS&gt;</span>
+            <code class="install-code"><span class="t-cmd">irm</span> __FAS_ORIGIN__/install.ps1 <span class="t-pipe">|</span> <span class="t-cmd">iex</span></code>
+            <button class="copy" data-copy="irm __FAS_ORIGIN__/install.ps1 | iex">copy</button>
+          </div>
+          <p class="os-detail">
+            PowerShell 5.1 or 7. Unpacks to <code>%USERPROFILE%\.fasplus</code> and adds a
+            <code>fas.cmd</code> shim to your user PATH. In Git Bash or WSL, use the
+            macOS &amp; Linux command instead.
+          </p>
+        </div>
+
+        <div class="os-pane" data-pane="offline">
+          <div class="install-body">
+            <span class="prompt">$</span>
+            <code class="install-code"><span class="t-cmd">tar</span> -xzf __FAS_TARBALL__ <span class="t-pipe">&amp;&amp;</span> <span class="t-cmd">cd</span> fasplus-0.3.0</code>
+            <button class="copy" data-copy="tar -xzf __FAS_TARBALL__ && cd fasplus-0.3.0 && ./bin/fas version">copy</button>
+          </div>
+          <p class="os-detail">
+            Every release is also a plain archive. Download it below, unpack it
+            anywhere, and run <code>./bin/fas</code> directly — no installation at all.
+          </p>
+        </div>
+      </div>
+
+      <div class="downloads">
+        <div class="downloads-head">
+          <h3>FAS+ 0.3.0</h3>
+          <span class="downloads-meta">Released 7 December 2026 · Python 3.11+ · <a href="/install.json">install.json</a></span>
+        </div>
+        <table class="downloads-table">
+          <thead>
+            <tr><th>File</th><th>Format</th><th>Size</th><th>Checksum</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="/download/fasplus-0.3.0.tar.gz" download>fasplus-0.3.0.tar.gz</a></td>
+              <td>gzip tarball — what <code>install.sh</code> uses</td>
+              <td>~170 KiB</td>
+              <td><a href="/download/fasplus-0.3.0.tar.gz.sha256">sha256</a></td>
+            </tr>
+            <tr>
+              <td><a href="/download/fasplus-0.3.0.zip" download>fasplus-0.3.0.zip</a></td>
+              <td>zip — offline and Windows</td>
+              <td>~195 KiB</td>
+              <td><span class="muted-cell">same tree</span></td>
+            </tr>
+            <tr>
+              <td><a href="/install.sh" download>install.sh</a></td>
+              <td>POSIX shell installer, checksum verified</td>
+              <td>2 KiB</td>
+              <td><a href="/install.json">metadata</a></td>
+            </tr>
+            <tr>
+              <td><a href="/install.ps1" download>install.ps1</a></td>
+              <td>PowerShell installer, checksum verified</td>
+              <td>3 KiB</td>
+              <td><a href="/install.json">metadata</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <span class="step-num">01</span>
+          <h3>Install</h3>
+          <p>One command, checksum verified, no prompts.</p>
+          <div class="snippet">
+            <code>curl -fsSL __FAS_ORIGIN__/install.sh | sh</code>
+            <button class="copy" data-copy="curl -fsSL __FAS_ORIGIN__/install.sh | sh">copy</button>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="step-num">02</span>
+          <h3>Scaffold</h3>
+          <p>A project is a manifest and one file. <code>fas new</code> writes both, plus a runnable main.</p>
+          <div class="snippet">
+            <code>fas new hello &amp;&amp; cd hello</code>
+            <button class="copy" data-copy="fas new hello && cd hello">copy</button>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="step-num">03</span>
+          <h3>Run</h3>
+          <p>Compile and execute. Add <code>--trace</code> to watch the VM, or <code>disasm</code> to read the bytecode.</p>
+          <div class="snippet">
+            <code>fas run src/main.fas</code>
+            <button class="copy" data-copy="fas run src/main.fas">copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="terminal-panel">
+        <div class="terminal-bar">
+          <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+          <span class="terminal-title">terminal</span>
+        </div>
+<pre class="terminal-body"><span class="t-prompt">$</span> <span class="t-cmd">curl</span> -fsSL __FAS_ORIGIN__/install.sh <span class="t-pipe">|</span> <span class="t-cmd">sh</span>
+<span class="t-out">FAS+ 0.3.0  ·  installing into /Users/you/.fasplus</span>
+<span class="t-out">checksum  ok (sha256 9f2c…c41d)</span>
+<span class="t-out">Installed FAS+ to /Users/you/.fasplus</span>
+<span class="t-out">Linked   /Users/you/.local/bin/fas</span>
+
+<span class="t-prompt">$</span> <span class="t-cmd">fas</span> doctor
+<span class="t-out">FAS+ 0.3.0</span>
+<span class="t-ok">  python        3.12.4 (macos-arm64)</span>
+<span class="t-ok">  fas on PATH   /Users/you/.local/bin/fas</span>
+<span class="t-out">  stdlib        13 modules (async, collections, core, crypto, …)</span>
+
+<span class="t-prompt">$</span> <span class="t-cmd">fas</span> new hello
+<span class="t-out">created project `hello`</span>
+
+<span class="t-prompt">$</span> <span class="t-cmd">fas</span> run src/main.fas
+<span class="t-ok">Hello from FAS+</span>
+
+<span class="t-prompt">$</span> <span class="t-cmd">fas</span> test
+<span class="t-ok">1 passed, 0 failed, 1 total</span></pre>
+        <div class="terminal-foot">
+          <span>Prefer to read before piping? <a href="/install.sh" download>Open install.sh</a>, fetch the <a href="/download/fasplus-0.3.0.tar.gz">tarball</a>, or check the <a href="/install.json">release metadata</a>.</span>
+        </div>
+      </div>
+
+      <div class="callouts">
+        <div class="callout">
+          <h4>Where it lands</h4>
+          <p>Toolchain in <code>~/.fasplus</code>, one symlink in <code>~/.local/bin</code>. Override with <code>FAS_HOME</code>, or mirror the download with <code>FAS_BASE</code>.</p>
+        </div>
+        <div class="callout">
+          <h4>Upgrading</h4>
+          <p><code>fas upgrade</code> re-runs the installer from the site you installed from. Every download is checksum-verified before it is unpacked.</p>
+        </div>
+        <div class="callout">
+          <h4>Uninstalling</h4>
+          <p>Remove <code>~/.fasplus</code> and the <code>fas</code> symlink. Nothing else was touched — no global packages, no registry entries.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------------ -->
+  <!-- Language showcase                                                   -->
+  <!-- ------------------------------------------------------------------ -->
+  <section class="section" id="language">
+    <div class="shell split">
+      <div class="split-copy">
+        <span class="kicker">The language</span>
+        <h2 class="display-sm">Expressive where it counts.<br>Predictable everywhere else.</h2>
+        <p class="section-lede">
+          Records, enums, interfaces and exhaustive pattern matching, with type
+          inference that handles the boilerplate and gets out of the way of the rest.
+        </p>
+
+        <ul class="feature-list">
+          <li>
+            <strong>Algebraic data types</strong>
+            <span>Enums carry payloads, <code>match</code> checks that you handled every case.</span>
+          </li>
+          <li>
+            <strong>Errors as values</strong>
+            <span><code>Result&lt;T, E&gt;</code> with the <code>?</code> operator, and no exceptions in the language at all.</span>
+          </li>
+          <li>
+            <strong>Interfaces without inheritance</strong>
+            <span>Nominal <code>impl</code> blocks, checked statically, resolved at compile time.</span>
+          </li>
+          <li>
+            <strong>Readable bytecode</strong>
+            <span>Stack machine, 60-odd opcodes, annotated listing from <code>fas disasm</code>.</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="split-code">
+        <div class="code-card">
+          <div class="code-chrome">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="code-name">examples/inventory.fas</span>
+          </div>
+<pre><code><span class="k">enum</span> <span class="t">Event</span> {
+    Added(<span class="t">String</span>, <span class="t">Int</span>),
+    Removed(<span class="t">String</span>, <span class="t">Int</span>),
+    Counted,
+}
+
+<span class="k">function</span> <span class="f">apply</span>(stock: <span class="t">Map</span>&lt;<span class="t">String</span>, <span class="t">Int</span>&gt;, event: <span class="t">Event</span>) {
+    <span class="k">match</span> event {
+        <span class="t">Added</span>(name, n) =&gt; {
+            let current = stock.get_or(name, <span class="n">0</span>)
+            stock.set(name, current + n)
+        }
+        <span class="t">Removed</span>(name, n) =&gt; {
+            let current = stock.get_or(name, <span class="n">0</span>)
+            stock.set(name, current - n)
+        }
+        <span class="t">Counted</span> =&gt; print(<span class="s">"counted"</span>),
+    }
+}</code></pre>
+        </div>
+
+        <div class="code-card tight">
+          <div class="code-chrome">
+            <span class="code-name">$ fas test</span>
+          </div>
+<pre class="test-out"><span class="t-dim">running tests/…</span>
+<span class="t-ok">ok</span>   language::test_struct_methods
+<span class="t-ok">ok</span>   language::test_enum_match
+<span class="t-ok">ok</span>   stdlib::test_json_roundtrip
+<span class="t-ok">ok</span>   stdlib::test_async_parallel
+
+<span class="t-ok">106 passed</span><span class="t-dim">, 0 failed, 106 total · 1.2s</span></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------------ -->
+  <!-- Playground                                                          -->
+  <!-- ------------------------------------------------------------------ -->
+  <section class="section section-alt" id="playground">
+    <div class="shell">
+      <div class="section-head">
+        <span class="kicker">Playground</span>
+        <h2 class="display-sm">Write FAS+ right here.</h2>
+        <p class="section-lede">
+          The same lexer, type checker, compiler and virtual machine you just installed,
+          running on this server. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs your program.
+        </p>
+      </div>
+
+      <div class="playground">
+        <div class="pg-toolbar">
+          <label class="select">
+            <span>Example</span>
+            <select id="examples"><option value="">hello.fas</option></select>
+          </label>
+          <div class="pg-actions">
+            <button id="run" class="button primary small">Run <kbd>Ctrl</kbd>+<kbd>Enter</kbd></button>
+            <button id="format" class="button small">Format</button>
+            <button id="reset" class="button small ghost">Reset</button>
+          </div>
+          <span id="status" class="status">ready</span>
+        </div>
+
+        <div class="pg-body">
+          <div class="editor-wrap">
+            <div class="gutter" id="gutter">1</div>
+            <pre class="highlight" id="highlight" aria-hidden="true"></pre>
+            <textarea id="editor" spellcheck="false" autocapitalize="off"
+                      autocomplete="off" autocorrect="off" wrap="off">// FAS+ playground — press Ctrl+Enter to run.
+
+import std.async
+
+function main() {
+    print("Hello, FAS+")
+    print(async.parallel_map([1, 2, 3], (n: Int) => n * n))
+}</textarea>
+          </div>
+          <div class="output">
+            <div class="output-bar">
+              <button class="tab active" data-pane="stdout">Output</button>
+              <button class="tab" data-pane="stderr">Diagnostics</button>
+              <span id="timing" class="timing"></span>
+            </div>
+            <pre id="stdout" class="pane active"></pre>
+            <pre id="stderr" class="pane"></pre>
+          </div>
+        </div>
+        <p class="hint">
+          Programs run with a five-second wall clock and an 800,000-instruction budget.
+          Long-running work belongs in a real process — install FAS+ for that.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------------ -->
+  <!-- Quote                                                               -->
+  <!-- ------------------------------------------------------------------ -->
+  <section class="section">
+    <div class="shell">
+      <figure class="quote">
+        <div class="quote-mark" aria-hidden="true">&ldquo;</div>
+        <blockquote>
+          We wanted a language small enough to read in an afternoon and strict enough to
+          trust in a build pipeline. FAS+ is the first one where the test runner, the
+          formatter and the VM were written by the same person, on purpose.
+        </blockquote>
+        <figcaption>
+          <span class="avatar" aria-hidden="true">FA</span>
+          <span>
+            <strong>FAS+ maintainers</strong>
+            <span class="quote-role">Language &amp; toolchain, v0.3.0</span>
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------------ -->
+  <!-- Guides                                                              -->
+  <!-- ------------------------------------------------------------------ -->
+  <section class="section section-alt" id="guides">
+    <div class="shell">
+      <div class="section-head">
+        <span class="kicker">Documentation</span>
+        <h2 class="display-sm">Read the source of truth.</h2>
+        <p class="section-lede">
+          These pages are generated from the repository's own Markdown, so the site and
+          the docs cannot drift apart.
+        </p>
+      </div>
+
+      <div class="card-grid docs-grid">
+        <a class="card link" href="/docs/tour">
+          <span class="card-tag">Guide</span>
+          <h3>Twenty-minute tour</h3>
+          <p>Hello world through closures, enums, <code>Result</code> and threads, in runnable pieces.</p>
+          <span class="more">Start the tour <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="card link" href="/docs/language">
+          <span class="card-tag">Reference</span>
+          <h3>Language specification</h3>
+          <p>Grammar, type rules, ownership, diagnostics and the bytecode instruction set.</p>
+          <span class="more">Open the spec <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="card link" href="/docs/stdlib">
+          <span class="card-tag">Reference</span>
+          <h3>Standard library</h3>
+          <p>All thirteen modules with signatures, behaviour notes and examples.</p>
+          <span class="more">Browse the library <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="card link" href="/docs/architecture">
+          <span class="card-tag">Internals</span>
+          <h3>How it is built</h3>
+          <p>The five compiler stages, the stack machine, and the website you are reading.</p>
+          <span class="more">Read the architecture <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="card link" href="/docs/readme">
+          <span class="card-tag">Project</span>
+          <h3>README</h3>
+          <p>Quick start, the full command table, and how to drive FAS+ from an AI builder.</p>
+          <span class="more">Open the README <span aria-hidden="true">→</span></span>
+        </a>
+        <div class="card link card-static">
+          <span class="card-tag">Toolkit</span>
+          <h3>VS Code &amp; editors</h3>
+          <p>Any terminal works, and the compiler speaks plain text: wire <code>lint</code> as a problem matcher and <code>fmt</code> to format-on-save.</p>
+          <span class="more"><a href="#install">See the setup <span aria-hidden="true">→</span></a></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------------ -->
+  <!-- CTA                                                                 -->
+  <!-- ------------------------------------------------------------------ -->
+  <section class="section cta">
+    <div class="shell cta-inner">
+      <h2 class="display-sm">Start with one line.</h2>
+      <p class="section-lede">Then write the program you actually wanted to write.</p>
+      <div class="install-block compact">
+        <div class="install-head">
+          <span class="install-label">Terminal</span>
+          <button class="copy" data-copy="curl -fsSL __FAS_ORIGIN__/install.sh | sh">copy</button>
+        </div>
+        <div class="install-body">
+          <span class="prompt">$</span>
+          <code class="install-code"><span class="t-cmd">curl</span> -fsSL __FAS_ORIGIN__/install.sh <span class="t-pipe">|</span> <span class="t-cmd">sh</span></code>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <a class="button primary" href="/docs/tour">Read the tour</a>
+        <a class="button" href="#playground">Try it first</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="shell">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="brand" href="/" aria-label="FAS+ home">
+          <img src="/mark.svg" alt="" class="brand-mark" width="46" height="32">
+          <span class="brand-name">FAS<span class="brand-plus">+</span></span>
+        </a>
+        <p>A statically typed language and toolchain that fits in your head — and in a single tarball.</p>
+        <div class="footer-badges">
+          <span class="badge">v0.3.0</span>
+          <span class="badge">Python 3.11+</span>
+          <span class="badge">MIT-spirited</span>
+        </div>
+      </div>
+
+      <nav class="footer-cols" aria-label="Footer">
+        <div class="footer-col">
+          <h4>Product</h4>
+          <a href="#install">Install</a>
+          <a href="#playground">Playground</a>
+          <a href="#features">Toolchain</a>
+          <a href="#language">Language</a>
+          <a href="/download/fasplus-0.3.0.tar.gz" download>Tarball</a>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <a href="/docs/tour">Tour</a>
+          <a href="/docs/language">Specification</a>
+          <a href="/docs/stdlib">Standard library</a>
+          <a href="/docs/architecture">Architecture</a>
+          <a href="/docs/readme">README</a>
+        </div>
+        <div class="footer-col">
+          <h4>Compare</h4>
+          <a href="#features">vs. scripting languages</a>
+          <a href="#language">vs. systems languages</a>
+          <a href="#install">vs. a bigger install</a>
+          <a href="#playground">vs. an online sandbox</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="/install.sh" download>install.sh</a>
+          <a href="/install.ps1" download>install.ps1</a>
+          <a href="/install.json">Release metadata</a>
+          <a href="/download/fasplus-0.3.0.zip" download>Source zip</a>
+          <a href="/docs/readme">Contributing</a>
+          <a href="/docs/architecture">Design notes</a>
+        </div>
+      </nav>
+    </div>
+
+    <div class="footer-bottom">
+      <span>FAS+ 0.3.0 · language version 0.3 · dependency-free</span>
+      <span class="footer-note">Served by <code>fas web</code></span>
+    </div>
+  </div>
+</footer>
+
+<script src="/playground.js"></script>
+</body>
+</html>

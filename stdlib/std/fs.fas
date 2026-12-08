@@ -1,0 +1,83 @@
+/// Files, directories and paths.
+///
+/// Every operation that can fail returns `Result<T, String>`; nothing here
+/// panics on a missing file. Paths are plain `String` values so they can be
+/// built, compared and logged like any other text.
+
+/// Reads a whole file as UTF-8 text.
+pub function read_text(path: String) -> Result<String, String>{
+    return __native_read_file(path)
+}
+
+/// Writes `contents` to `path`, replacing any existing file.
+pub function write_text(path: String, contents: String) -> Result<Unit, String>{
+    return __native_write_file(path, contents)
+}
+
+/// Appends `contents` to `path`, creating the file when missing.
+pub function append_text(path: String, contents: String) -> Result<Unit, String>{
+    return __native_append_file(path, contents)
+}
+
+/// Removes a file.
+pub function remove(path: String) -> Result<Unit, String>{
+    return __native_remove_file(path)
+}
+
+/// True when `path` names an existing regular file.
+pub function exists(path: String) -> Bool {
+    return __native_file_exists(path)
+}
+
+/// Lists the entries of a directory, sorted alphabetically.
+pub function list_dir(path: String) -> Result<[String], String>{
+    return __native_list_dir(path)
+}
+
+/// Joins path segments with the platform separator.
+pub function join(parts: [String]) -> String {
+    return __native_path_join(parts)
+}
+
+/// The directory containing `path` ("" when there is none).
+pub function parent(path: String) -> String {
+    return __native_path_parent(path)
+}
+
+/// The final component of `path`.
+pub function file_name(path: String) -> String {
+    return __native_path_name(path)
+}
+
+/// The extension of `path` without the dot ("" when there is none).
+pub function extension(path: String) -> String {
+    return __native_path_extension(path)
+}
+
+/// Reads a file and splits it into lines.
+pub function read_lines(path: String) -> Result<[String], String>{
+    return match read_text(path) {
+        Ok(text) => Ok(text.lines())
+        Err(message) => Err(message)
+    }
+}
+
+/// Writes each string on its own line, ending the file with a newline.
+pub function write_lines(path: String, lines: [String]) -> Result<Unit, String>{
+    var contents = ""
+    for line in lines {
+        contents += line + "\n"
+    }
+    return write_text(path, contents)
+}
+
+extern "fas_read_file" function __native_read_file(path: String) -> Result < String, String >
+extern "fas_write_file" function __native_write_file(path: String, contents: String) -> Result < Unit, String >
+extern "fas_append_file" function __native_append_file(path: String, contents: String) -> Result < Unit, String >
+extern "fas_remove_file" function __native_remove_file(path: String) -> Result < Unit, String >
+extern "fas_file_exists" function __native_file_exists(path: String) -> Bool
+extern "fas_list_dir" function __native_list_dir(path: String) -> Result < [String], String >
+extern "fas_path_join" function __native_path_join(parts: [String]) -> String
+extern "fas_path_parent" function __native_path_parent(path: String) -> String
+extern "fas_path_name" function __native_path_name(path: String) -> String
+extern "fas_path_extension" function __native_path_extension(path: String) -> String

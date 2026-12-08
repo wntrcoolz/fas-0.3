@@ -1,0 +1,109 @@
+/// Core helpers that need no operating-system access.
+
+/// Returns the smaller of two values.
+pub function min<T>(a: T, b: T) -> T {
+    if a < b {
+        return a
+    }
+    return b
+}
+
+/// Returns the larger of two values.
+pub function max<T>(a: T, b: T) -> T {
+    if b < a {
+        return a
+    }
+    return b
+}
+
+/// Clamps `value` into the inclusive range `low..=high`.
+pub function clamp<T>(value: T, low: T, high: T) -> T {
+    if value < low {
+        return low
+    }
+    if high < value {
+        return high
+    }
+    return value
+}
+
+/// Applies `f` to every element and returns the results.
+pub function map_list<T, U>(items: [T], f: function(T) -> U) -> [U] {
+    var result: [U] = []
+    for item in items {
+        result.push(f(item))
+    }
+    return result
+}
+
+/// Keeps the elements for which `keep` returns true.
+pub function filter_list<T>(items: [T], keep: function(T) -> Bool) -> [T] {
+    var result: [T] = []
+    for item in items {
+        if keep(item) {
+            result.push(item)
+        }
+    }
+    return result
+}
+
+/// Runs `f` for each element.
+pub function for_each<T>(items: [T], f: function(T)) {
+    for item in items {
+        f(item)
+    }
+}
+
+/// Returns true when `keep` is true for at least one element.
+pub function any_of<T>(items: [T], keep: function(T) -> Bool) -> Bool {
+    for item in items {
+        if keep(item) {
+            return true
+        }
+    }
+    return false
+}
+
+/// Returns true when `keep` is true for every element (true for empty lists).
+pub function all_of<T>(items: [T], keep: function(T) -> Bool) -> Bool {
+    for item in items {
+        if !keep(item) {
+            return false
+        }
+    }
+    return true
+}
+
+/// Folds a list from the left: `reduce([1,2], 0, add) == 3`.
+pub function reduce_list<T, U>(items: [T], start: U, step: function(U, T) -> U) -> U {
+    var accumulator = start
+    for item in items {
+        accumulator = step(accumulator, item)
+    }
+    return accumulator
+}
+
+/// Numeric sum of a list.
+pub function sum(values: [Int]) -> Int {
+    var total = 0
+    for value in values {
+        total += value
+    }
+    return total
+}
+
+/// Swaps two variables' values through a tuple.
+pub function swap<T>(pair: (T, T)) -> (T, T) {
+    let first = pair.0
+    let second = pair.1
+    return (second, first)
+}
+
+/// Repeats `count` times, passing the index to `body`.
+pub function repeat(count: Int, body: function(Int)) {
+    var index = 0
+    while index < count {
+        body(index)
+        index += 1
+    }
+}

@@ -1,0 +1,79 @@
+/// Structures, enumerations, interfaces and pattern matching in one program:
+/// a tiny inventory system.
+///
+///     ./bin/fas run examples/inventory.fas
+
+import std.collections
+
+/// What kind of thing an item is.
+enum Category {
+    Tool,
+    Food,
+    Treasure,
+}
+
+/// Anything with a value in coins.
+interface Valued {
+    function value() -> Int
+}
+
+struct Item {
+    name: String,
+    quantity: Int,
+    category: Category,
+}
+
+impl Valued for Item {
+    function value() -> Int {
+        return self.quantity * price(self.category)
+    }
+}
+
+impl Item {
+    /// A one-line description, the way a shop would print it.
+    function label() -> String {
+        return self.name + " x" + string(self.quantity)
+    }
+}
+
+/// Base price per unit for a category.
+function price(category: Category) -> Int {
+    return match category {
+        Category.Tool => 12,
+        Category.Food => 3,
+        Category.Treasure => 250,
+    }
+}
+
+/// Sums the value of every item in the list.
+function total(inventory: [Item]) -> Int {
+    var sum = 0
+    for item in inventory {
+        sum += item.value()
+    }
+    return sum
+}
+
+function main() {
+    let inventory = [
+    Item { name: "hammer", quantity: 2, category: Category.Tool },
+    Item { name: "bread", quantity: 5, category: Category.Food },
+    Item { name: "ruby", quantity: 1, category: Category.Treasure },
+    ]
+
+    for item in inventory {
+        print(item.label() + " — " + string(item.value()) + " coins")
+    }
+    print("total: " + string(total(inventory)))
+
+    // Higher-order helpers work on any list.
+    let treasures = inventory.filter((item: Item) => item.category == Category.Treasure)
+    print("treasures: " + string(treasures.len()))
+
+    let names = inventory.map((item: Item) => item.name)
+    print(names)
+
+    // Grouping by a key function (from std.collections).
+    let by_category = collections.group_by(inventory,(item: Item) => price(item.category))
+    print("distinct price points: " + string(by_category.len()))
+}

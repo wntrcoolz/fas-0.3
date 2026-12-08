@@ -1,0 +1,66 @@
+/// JSON encoding and decoding.
+///
+/// Values map onto FAS+ types the obvious way: objects become `Map<String, Any>`,
+/// arrays become lists, `null` becomes `Option.None`, numbers become `Int` or
+/// `Float`. Encoding accepts any FAS+ value and produces compact JSON text.
+
+/// Encodes a value as compact JSON text.
+pub function encode(value: Any) -> String {
+    return __native_json_encode(value)
+}
+
+/// Decodes JSON text.
+///
+/// Returns `Err` with the failure position when the text is not valid JSON, so
+/// malformed input can never crash a program.
+pub function decode(text: String) -> Result<Any, String>{
+    return __native_json_decode(text)
+}
+
+/// Encodes a value as JSON with two-space indentation.
+pub function encode_pretty(value: Any) -> String {
+    return __native_json_pretty(value)
+}
+
+/// Reads a value from a JSON object, returning `None` when the key is absent.
+pub function field(value: Any, key: String) -> Option<Any>{
+    let fields = __native_json_as_map(value)
+    return fields.get(key)
+}
+
+/// The integer at `key`, or 0 when the key is missing or not a number.
+pub function int_field(value: Any, key: String) -> Int {
+    let found = field(value, key)
+    match found {
+        Some(item) => {
+            if item.is_number() {
+                return item.to_int()
+            }
+            return 0
+        }
+        None => {
+            return 0
+        }
+    }
+}
+
+/// The string at `key`, or "" when the key is missing or not a string.
+pub function string_field(value: Any, key: String) -> String {
+    let found = field(value, key)
+    match found {
+        Some(item) => {
+            if item.is_string() {
+                return item.to_string()
+            }
+            return ""
+        }
+        None => {
+            return ""
+        }
+    }
+}
+
+extern "fas_json_encode" function __native_json_encode(value: Any) -> String
+extern "fas_json_pretty" function __native_json_pretty(value: Any) -> String
+extern "fas_json_decode" function __native_json_decode(text: String) -> Result < Any, String >
+extern "fas_json_as_map" function __native_json_as_map(value: Any) -> Map < String, Any >

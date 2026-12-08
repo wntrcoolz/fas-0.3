@@ -1,0 +1,51 @@
+/// Low-level threading controls.
+///
+/// FAS+ tasks are OS threads underneath. This module exposes the operations
+/// that are meaningful without a general mutex (which the runtime does not yet
+/// provide): yielding, sleeping, and inspecting the machine.
+
+/// Voluntarily gives up the rest of the current time slice.
+pub function yield_now() {
+    __native_yield()
+}
+
+/// Suspends the current thread for `ms` milliseconds.
+pub function sleep_ms(ms: Int) {
+    __native_sleep_ms(ms)
+}
+
+/// The number of CPUs available to this process.
+pub function cpu_count() -> Int {
+    return __native_cpu_count()
+}
+
+/// The name of the current thread, when the platform reports one.
+pub function current_name() -> String {
+    return __native_thread_name()
+}
+
+/// Runs `body` `count` times, `parallelism` at a time, and returns the total
+/// elapsed milliseconds. Useful for measuring throughput honestly.
+pub function run_load(count: Int, parallelism: Int, body: function()) -> Int {
+    let start = __native_now_ms()
+    var batch = 0
+    while batch < count {
+        var handles: [Task<Unit>] = []
+        var index = 0
+        while index < parallelism && batch + index < count {
+            handles.push(spawn body())
+            index += 1
+        }
+        for handle in handles {
+            await handle
+        }
+        batch += parallelism
+    }
+    return __native_now_ms() - start
+}
+
+extern "fas_thread_yield" function __native_yield()
+extern "fas_sleep_ms" function __native_sleep_ms(ms: Int)
+extern "fas_cpu_count" function __native_cpu_count() -> Int
+extern "fas_thread_name" function __native_thread_name() -> String
+extern "fas_now_ms" function __native_now_ms() -> Int
